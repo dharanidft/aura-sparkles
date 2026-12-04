@@ -1,5 +1,15 @@
 [
   {
+    "uid": "CUST-9650BE51",
+    "email": "dharanidft@gmail.com",
+    "emailVerified": true,
+    "displayName": "Dharani",
+    "createdAt": "2026-12-04T10:24:57.267Z",
+    "updatedAt": "2026-12-04T10:25:12.377Z",
+    "lastLoginAt": "2026-12-04T10:24:57.267Z",
+    "accountStatus": "ACTIVE"
+  },
+  {
     "uid": "CUST-B3E63964",
     "email": "dharaniddft@gmail.com",
     "emailVerified": true,

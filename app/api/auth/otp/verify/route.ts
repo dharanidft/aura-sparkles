@@ -25,6 +25,7 @@ export async function POST(request: Request) {
     const displayName = body.displayName;
     const firebaseIdToken = body.firebaseIdToken || body.idToken;
     const rawFirebasePhone = body.firebasePhone;
+    const msg91AccessToken = body.msg91AccessToken;
 
     // ──────────────────────────────────────────────────────────────────────────
     // Scenario A: Email OTP Verification
@@ -117,6 +118,31 @@ export async function POST(request: Request) {
       }
       targetPhone = normalizePhoneNumber(tokenCheck.user.phoneNumber, countryCode);
       verifiedFirebaseUid = tokenCheck.user.uid;
+    } else if (msg91AccessToken) {
+      // 1b. Server-side MSG91 Widget access-token verification
+      const authkey = process.env.MSG91_AUTH_KEY || process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH;
+      if (!authkey || !phoneNumber) {
+        return NextResponse.json(
+          { error: "MSG91 verification is not configured on the server." },
+          { status: 500 }
+        );
+      }
+      const verifyRes = await fetch("https://control.msg91.com/api/v5/widget/verifyAccessToken", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          authkey,
+          "access-token": String(msg91AccessToken),
+        }),
+      });
+      const verifyData = await verifyRes.json().catch(() => ({}));
+      if (!verifyRes.ok || verifyData.type !== "success") {
+        return NextResponse.json(
+          { error: verifyData.message || "Invalid or expired MSG91 verification token." },
+          { status: 401 }
+        );
+      }
+      targetPhone = normalizePhoneNumber(phoneNumber, countryCode);
     } else if (rawFirebasePhone) {
       // Reject unverified raw client claims to prevent account takeover
       return NextResponse.json(

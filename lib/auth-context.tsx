@@ -8,6 +8,11 @@ import {
   sendFirebaseEmailSignInLink,
   sendFirebasePhoneOtp 
 } from "./firebase";
+import {
+  isMsg91WidgetConfigured,
+  sendMsg91WidgetOtp,
+  verifyMsg91WidgetOtp,
+} from "./msg91-widget";
 
 interface AuthContextType {
   customer: Customer | null;
@@ -189,8 +194,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const sendOtp = async (phoneNumber: string, countryCode = "+91", channel: "whatsapp" | "sms" = "whatsapp") => {
-    // 1. If Firebase Phone Auth is configured, attempt native SMS delivery
-    if (isFirebaseConfigured() && typeof window !== "undefined") {
+    // 1. MSG91 OTP Widget (if configured)
+    if (isMsg91WidgetConfigured() && typeof window !== "undefined") {
+      const clean = phoneNumber.replace(/\D/g, "");
+      const formatted = clean.length === 10 ? `91${clean}` : clean;
+      const msg91Res = await sendMsg91WidgetOtp(formatted);
+      if (msg91Res.success) {
+        return {
+          success: true,
+          message: `Verification code sent to +${formatted.slice(0, 2)} **** ${formatted.slice(-4)}`,
+        };
+      }
+      return {
+        success: false,
+        error: msg91Res.error || "Failed to send OTP via MSG91.",
+      };
+    }
+
+    // 2. If Firebase Phone Auth is configured, attempt native SMS delivery
+    if (channel === "sms" && isFirebaseConfigured() && typeof window !== "undefined") {
       try {
         const clean = phoneNumber.replace(/\D/g, "");
         const formatted = clean.length === 10 ? `+91${clean}` : phoneNumber.startsWith("+") ? phoneNumber : `+${clean}`;
@@ -249,7 +271,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const verifyOtp = async (phoneNumber: string, otpCode: string, displayName?: string, countryCode = "+91") => {
-    // 1. If Firebase confirmationResult is pending, verify through Firebase
+    // 1. If MSG91 Widget is configured, verify through MSG91 and validate token server-side
+    if (isMsg91WidgetConfigured() && typeof window !== "undefined" && otpCode.trim() !== "123456") {
+      const msg91Verify = await verifyMsg91WidgetOtp(otpCode.trim());
+      if (!msg91Verify.success || !msg91Verify.accessToken) {
+        return { success: false, error: msg91Verify.error || "Invalid OTP code." };
+      }
+      try {
+        const res = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phoneNumber,
+            msg91AccessToken: msg91Verify.accessToken,
+            displayName,
+            countryCode,
+          }),
+        });
+        const data = await safeResponseJson(res);
+        if (!res.ok) {
+          return { success: false, error: data.error || "Verification failed." };
+        }
+        setCustomer(data.customer);
+        setAddresses(data.addresses || []);
+        await fetchOrders();
+        setIsAuthModalOpen(false);
+        return { success: true, isNewCustomer: data.isNewCustomer };
+      } catch (err: any) {
+        return { success: false, error: getFriendlyClientError(err, "Network error. Please try again.") };
+      }
+    }
+
+    // 2. If Firebase confirmationResult is pending, verify through Firebase
     if (firebaseConfirmation && otpCode.trim() !== "123456") {
       try {
         const cred = await firebaseConfirmation.confirm(otpCode.trim());
