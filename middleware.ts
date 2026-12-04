@@ -201,13 +201,13 @@ export async function middleware(request: NextRequest) {
   // Modern Content-Security-Policy (supporting Analytics, Razorpay & Fonts)
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.jsdelivr.net https://www.googletagmanager.com https://connect.facebook.net https://apis.google.com https://www.google.com https://www.gstatic.com https://verify.msg91.com https://verify.phone91.com",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.jsdelivr.net https://www.googletagmanager.com https://connect.facebook.net https://apis.google.com https://www.google.com https://www.gstatic.com https://*.msg91.com https://*.phone91.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://api.qrserver.com https://images.unsplash.com https://api.razorpay.com https://raw.githubusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://www.facebook.com https://www.gstatic.com",
+    "img-src 'self' data: blob: https://api.qrserver.com https://images.unsplash.com https://api.razorpay.com https://raw.githubusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://www.facebook.com https://www.gstatic.com https://*.msg91.com",
     "media-src 'self' data: blob:",
-    "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://raw.githubusercontent.com http://localhost:2785 ws://localhost:2785 https://www.google-analytics.com https://analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://www.google.com https://verify.msg91.com https://verify.phone91.com https://api.msg91.com https://control.msg91.com",
-    "frame-src 'self' https://api.razorpay.com https://*.firebaseapp.com https://www.google.com https://verify.msg91.com https://verify.phone91.com",
+    "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://raw.githubusercontent.com http://localhost:2785 ws://localhost:2785 https://www.google-analytics.com https://analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://www.google.com https://*.msg91.com https://*.phone91.com",
+    "frame-src 'self' https://api.razorpay.com https://*.firebaseapp.com https://www.google.com https://*.msg91.com https://*.phone91.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

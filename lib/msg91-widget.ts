@@ -59,6 +59,8 @@ function loadMsg91Script(): Promise<void> {
             widgetId: MSG91_WIDGET_ID,
             tokenAuth: MSG91_TOKEN_AUTH,
             exposeMethods: true,
+            success: () => {},
+            failure: () => {},
           });
           // initSendOTP fetches widget config asynchronously before attaching window.sendOtp
           const startedAt = Date.now();
