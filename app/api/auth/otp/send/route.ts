@@ -42,7 +42,7 @@ export async function POST(request: Request) {
             error: dispatchResult.error || "Failed to send verification code to email.",
             provider: dispatchResult.provider 
           },
-          { status: 502 }
+          { status: 503 }
         );
       }
 
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
           provider: dispatchResult.provider,
           hint: "You can switch to Email OTP for instant delivery or continue with Guest Checkout.",
         },
-        { status: 502 }
+        { status: 503 }
       );
     }
 

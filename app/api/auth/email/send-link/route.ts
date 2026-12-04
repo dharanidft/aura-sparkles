@@ -56,11 +56,20 @@ export async function POST(request: Request) {
 
     const isLocalhost = host.includes("localhost") || origin.includes("localhost") || host.includes("127.0.0.1");
 
+    if (!sendResult.success && !isLocalhost) {
+      return NextResponse.json(
+        {
+          error: sendResult.error || "Failed to send verification email. Please try again later.",
+        },
+        { status: 503 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
       emailSent: sendResult.success,
       warning: !sendResult.success ? sendResult.error : undefined,
-      devLink: isLocalhost || !sendResult.success ? verifyUrl : undefined,
+      devLink: isLocalhost && !sendResult.success ? verifyUrl : undefined,
       message: sendResult.success 
         ? "Check your email for your secure login link."
         : "Sign-in link created. (Instant one-click sign-in available below)",

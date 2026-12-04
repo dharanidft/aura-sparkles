@@ -34,6 +34,7 @@ import {
 import { ShippingAddress, Order } from "@/lib/types";
 import { saveOrderToStorage } from "@/lib/orders";
 import { trackBeginCheckout } from "@/lib/analytics";
+import { safeResponseJson, getFriendlyClientError } from "@/lib/safe-json";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -292,7 +293,7 @@ export default function CheckoutPage() {
           }),
         });
 
-        const orderData = await createRes.json();
+        const orderData = await safeResponseJson(createRes);
         if (!createRes.ok || !orderData.success) {
           throw new Error(orderData.error || "Failed to create UPI order.");
         }
@@ -333,7 +334,7 @@ export default function CheckoutPage() {
           }),
         });
 
-        const orderData = await createRes.json();
+        const orderData = await safeResponseJson(createRes);
         if (!createRes.ok || !orderData.success) {
           throw new Error(orderData.error || "Failed to create order.");
         }
@@ -363,7 +364,7 @@ export default function CheckoutPage() {
       }
     } catch (err: any) {
       console.error("Checkout process error", err);
-      setErrorMessage(err.message || "An unexpected error occurred during checkout.");
+      setErrorMessage(getFriendlyClientError(err, "An unexpected error occurred during checkout."));
       setIsProcessing(false);
     }
   };

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { Customer, CustomerAddress } from "./customer-types";
+import { safeResponseJson, getFriendlyClientError } from "./safe-json";
 import { 
   isFirebaseConfigured, 
   sendFirebaseEmailSignInLink,
@@ -50,7 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/customer/orders", { cache: "no-store" });
       if (res.ok) {
-        const data = await res.json();
+        const data = await safeResponseJson(res);
         setOrders(data.orders || []);
       } else {
         setOrders([]);
@@ -65,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
-        const data = await res.json();
+        const data = await safeResponseJson(res);
         if (data.authenticated && data.customer) {
           setCustomer(data.customer);
           setAddresses(data.addresses || []);
@@ -127,7 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: cleanEmail, redirect: returnPath }),
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { 
           success: false, 
@@ -140,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         warning: data.warning 
       };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error. Please try again." };
+      return { success: false, error: getFriendlyClientError(err, "Network error. Please try again.") };
     }
   };
 
@@ -152,16 +153,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: cleanEmail, channel: "email" }),
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
-        return { success: false, error: data.error || "Failed to send verification code.", waitSeconds: data.waitSeconds };
+        return { success: false, error: data.error || "Email OTP service is temporarily unavailable. Please verify your email server settings or try WhatsApp.", waitSeconds: data.waitSeconds };
       }
       return { 
         success: true, 
         message: data.message 
       };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error. Please try again." };
+      return { success: false, error: getFriendlyClientError(err, "Network error. Please try again.") };
     }
   };
 
@@ -173,7 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: cleanEmail, otpCode, displayName }),
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { success: false, error: data.error || "Invalid verification code." };
       }
@@ -183,7 +184,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsAuthModalOpen(false);
       return { success: true, isNewCustomer: data.isNewCustomer };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error. Please try again." };
+      return { success: false, error: getFriendlyClientError(err, "Network error. Please try again.") };
     }
   };
 
@@ -234,7 +235,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber, countryCode, channel }),
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { success: false, error: data.error || "Failed to send OTP.", waitSeconds: data.waitSeconds };
       }
@@ -243,7 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         message: data.message 
       };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error. Please try again." };
+      return { success: false, error: getFriendlyClientError(err, "Network error. Please try again.") };
     }
   };
 
@@ -263,7 +264,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               countryCode,
             }),
           });
-          const data = await res.json();
+          const data = await safeResponseJson(res);
           if (res.ok && data.success) {
             setFirebaseConfirmation(null);
             setCustomer(data.customer);
@@ -285,7 +286,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber, otpCode, displayName, countryCode }),
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { success: false, error: data.error || "Invalid OTP code." };
       }
@@ -296,7 +297,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsAuthModalOpen(false);
       return { success: true, isNewCustomer: data.isNewCustomer };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error. Please try again." };
+      return { success: false, error: getFriendlyClientError(err, "Network error. Please try again.") };
     }
   };
 
@@ -320,7 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(addressData),
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { success: false, error: data.error || "Failed to save address." };
       }
@@ -329,7 +330,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return { success: true, address: data.address };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error." };
+      return { success: false, error: getFriendlyClientError(err, "Network error.") };
     }
   };
 
@@ -338,7 +339,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch(`/api/customer/addresses/${addressId}`, {
         method: "DELETE",
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { success: false, error: data.error || "Failed to delete address." };
       }
@@ -347,7 +348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error." };
+      return { success: false, error: getFriendlyClientError(err, "Network error.") };
     }
   };
 
@@ -356,7 +357,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch(`/api/customer/addresses/${addressId}/default`, {
         method: "PATCH",
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { success: false, error: data.error || "Failed to set default address." };
       }
@@ -365,7 +366,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error." };
+      return { success: false, error: getFriendlyClientError(err, "Network error.") };
     }
   };
 
@@ -376,7 +377,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ displayName, email }),
       });
-      const data = await res.json();
+      const data = await safeResponseJson(res);
       if (!res.ok) {
         return { success: false, error: data.error || "Failed to update profile." };
       }
@@ -385,7 +386,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err.message || "Network error." };
+      return { success: false, error: getFriendlyClientError(err, "Network error.") };
     }
   };
 
