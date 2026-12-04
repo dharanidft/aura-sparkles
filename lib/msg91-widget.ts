@@ -60,7 +60,19 @@ function loadMsg91Script(): Promise<void> {
             tokenAuth: MSG91_TOKEN_AUTH,
             exposeMethods: true,
           });
-          setTimeout(() => resolve(), 150);
+          // initSendOTP fetches widget config asynchronously before attaching window.sendOtp
+          const startedAt = Date.now();
+          const waitForMethods = () => {
+            if (typeof window.sendOtp === "function") {
+              resolve();
+            } else if (Date.now() - startedAt > 6000) {
+              loadPromise = null;
+              reject(new Error("MSG91 OTP widget timed out while initializing."));
+            } else {
+              setTimeout(waitForMethods, 100);
+            }
+          };
+          waitForMethods();
         } else {
           idx++;
           attempt();
