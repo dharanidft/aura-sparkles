@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import path from "path";
-import nodemailer from "nodemailer";
+import { sendTransactionalEmail } from "./email-delivery";
 import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 interface OtpRecord {
@@ -171,6 +171,27 @@ export function generateOtp(identifier: string): { otp: string; expiresAt: numbe
   persistOtpState();
 
   return { otp: otpNumber, expiresAt };
+}
+
+/**
+ * Rolls back a newly generated OTP and its cooldown/rate-limit entry when
+ * upstream delivery fails, so users are not locked out for 60s on provider errors.
+ */
+export function rollbackOtpRequest(identifier: string): void {
+  const cleanId = identifier.trim().toLowerCase();
+  activeOtps.delete(cleanId);
+
+  const rl = rateLimits.get(cleanId);
+  if (rl && rl.requestTimestamps.length > 0) {
+    rl.requestTimestamps.pop();
+    if (rl.requestTimestamps.length === 0) {
+      rateLimits.delete(cleanId);
+    } else {
+      rateLimits.set(cleanId, rl);
+    }
+  }
+
+  persistOtpState();
 }
 
 /**
@@ -571,155 +592,46 @@ export async function dispatchOtpWhatsApp(
 }
 
 /**
- * Sends 6-digit OTP code to customer's email address via GoDaddy SMTP or Resend API.
+ * Sends 6-digit OTP code to customer's email address via Resend, configured SMTP, or Gmail SMTP.
  */
 export async function dispatchOtpEmail(
   email: string,
   otp: string
 ): Promise<{ success: boolean; provider: string; error?: string }> {
   const cleanEmail = email.trim().toLowerCase();
+  const year = new Date().getFullYear();
 
-  // 1. Check Resend API first (if RESEND_API_KEY is configured in .env)
-  const resendApiKey = process.env.RESEND_API_KEY;
-  let lastResendError: string | null = null;
+  const html = `
+    <div style="font-family: 'Georgia', serif; max-width: 580px; margin: 0 auto; background-color: #FAF7F2; padding: 32px 24px; border-radius: 20px; border: 1px solid #EAE0D5;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h1 style="color: #452638; letter-spacing: 0.18em; font-size: 24px; text-transform: uppercase; margin: 0;">AURA SPARKLES</h1>
+        <p style="color: #B69A62; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; margin-top: 4px;">Pure · Elegant · You</p>
+      </div>
+      <div style="background-color: #ffffff; padding: 28px; border-radius: 16px; border: 1px solid #EAE0D5; text-align: center;">
+        <h2 style="color: #452638; font-size: 20px; margin-top: 0;">Login Verification Code</h2>
+        <p style="color: #766E65; font-size: 13px; line-height: 1.6; margin-bottom: 20px;">
+          Enter the 6-digit verification code below to securely sign in to your Aura Sparkles account:
+        </p>
+        <div style="display: inline-block; background-color: #FAF7F2; padding: 14px 28px; border-radius: 12px; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #452638; border: 2px dashed #B69A62; margin-bottom: 20px;">
+          ${otp}
+        </div>
+        <p style="color: #A89F91; font-size: 11px; margin-top: 16px; line-height: 1.5;">
+          This code is valid for 5 minutes. If you did not request this code, you can safely ignore this email.
+        </p>
+      </div>
+      <p style="color: #A89F91; font-size: 10px; text-align: center; margin-top: 24px;">
+        © ${year} Aura Sparkles · Handcrafted Luxury Scented Candles
+      </p>
+    </div>
+  `;
 
-  if (resendApiKey) {
-    try {
-      const fromEmail = process.env.RESEND_FROM || "Aura Sparkles <onboarding@resend.dev>";
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [cleanEmail],
-          subject: `Your Aura Sparkles Verification Code: ${otp}`,
-          html: `
-            <div style="font-family: 'Georgia', serif; max-width: 580px; margin: 0 auto; background-color: #FAF7F2; padding: 32px 24px; border-radius: 20px; border: 1px solid #EAE0D5;">
-              <div style="text-align: center; margin-bottom: 24px;">
-                <h1 style="color: #452638; letter-spacing: 0.18em; font-size: 24px; text-transform: uppercase; margin: 0;">AURA SPARKLES</h1>
-                <p style="color: #B69A62; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; margin-top: 4px;">Pure · Elegant · You</p>
-              </div>
-              <div style="background-color: #ffffff; padding: 28px; border-radius: 16px; border: 1px solid #EAE0D5; text-align: center;">
-                <h2 style="color: #452638; font-size: 20px; margin-top: 0;">Login Verification Code</h2>
-                <p style="color: #766E65; font-size: 13px; line-height: 1.6; margin-bottom: 20px;">
-                  Enter the 6-digit verification code below to securely sign in to your Aura Sparkles account:
-                </p>
-                <div style="display: inline-block; background-color: #FAF7F2; padding: 14px 28px; border-radius: 12px; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #452638; border: 2px dashed #B69A62; margin-bottom: 20px;">
-                  ${otp}
-                </div>
-                <p style="color: #A89F91; font-size: 11px; margin-top: 16px; line-height: 1.5;">
-                  This code is valid for 5 minutes. If you did not request this code, you can safely ignore this email.
-                </p>
-              </div>
-              <p style="color: #A89F91; font-size: 10px; text-align: center; margin-top: 24px;">
-                © ${new Date().getFullYear()} Aura Sparkles · Handcrafted Luxury Scented Candles
-              </p>
-            </div>
-          `,
-        }),
-      });
+  const text = `AURA SPARKLES — Pure · Elegant · You\n\nYour 6-Digit Login Verification Code:\n${otp}\n\nThis code is valid for 5 minutes. Do not share this code with anyone.\n\n© ${year} Aura Sparkles · Handcrafted Luxury Scented Candles`;
 
-      if (res.ok) {
-        console.log(`[Aura Email OTP] Dispatched OTP via Resend to ${cleanEmail}`);
-        return { success: true, provider: "resend" };
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        lastResendError = errData.message || `Resend HTTP ${res.status}`;
-        console.warn("[Aura Email OTP] Resend dispatch response:", errData);
-      }
-    } catch (e: any) {
-      lastResendError = e.message;
-      console.warn("[Aura Email OTP] Resend dispatch failed:", e.message);
-    }
-  }
-
-  // 2. GoDaddy / Custom SMTP Delivery
-  const smtpHost = process.env.SMTP_HOST || "smtpout.secureserver.net";
-  const smtpUser = process.env.SMTP_USER || "contact@aurasparkles.com";
-  const smtpPass = process.env.SMTP_PASS;
-
-  const isPlaceholderPass = !smtpPass || smtpPass === "Your_GoDaddy_Email_Password_Here";
-
-  if (!isPlaceholderPass) {
-    try {
-      const rawPort = process.env.SMTP_PORT;
-      const smtpPort = rawPort ? parseInt(rawPort, 10) : 465;
-      const smtpSecure = process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === "true" : smtpPort === 465;
-
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpSecure,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-      });
-
-      const mailOptions = {
-        from: `"Aura Sparkles" <${smtpUser}>`,
-        to: cleanEmail,
-        subject: `Your Aura Sparkles Verification Code: ${otp}`,
-        text: `AURA SPARKLES — Pure · Elegant · You\n\nYour 6-Digit Login Verification Code:\n${otp}\n\nThis code is valid for 5 minutes. Do not share this code with anyone.\n\n© ${new Date().getFullYear()} Aura Sparkles · Handcrafted Luxury Scented Candles`,
-        html: `
-          <div style="font-family: 'Georgia', serif; max-width: 580px; margin: 0 auto; background-color: #FAF7F2; padding: 32px 24px; border-radius: 20px; border: 1px solid #EAE0D5;">
-            <div style="text-align: center; margin-bottom: 24px;">
-              <h1 style="color: #452638; letter-spacing: 0.18em; font-size: 24px; text-transform: uppercase; margin: 0;">AURA SPARKLES</h1>
-              <p style="color: #B69A62; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; margin-top: 4px;">Pure · Elegant · You</p>
-            </div>
-
-            <div style="background-color: #ffffff; padding: 28px; border-radius: 16px; border: 1px solid #EAE0D5; text-align: center;">
-              <h2 style="color: #452638; font-size: 20px; margin-top: 0;">Login Verification Code</h2>
-              <p style="color: #766E65; font-size: 13px; line-height: 1.6; margin-bottom: 20px;">
-                Enter the 6-digit verification code below to securely sign in to your Aura Sparkles account:
-              </p>
-
-              <div style="display: inline-block; background-color: #FAF7F2; padding: 14px 28px; border-radius: 12px; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #452638; border: 2px dashed #B69A62; margin-bottom: 20px;">
-                ${otp}
-              </div>
-
-              <p style="color: #A89F91; font-size: 11px; margin-top: 16px; line-height: 1.5;">
-                This code is valid for 5 minutes. If you did not request this code, you can safely ignore this email.
-              </p>
-            </div>
-
-            <p style="color: #A89F91; font-size: 10px; text-align: center; margin-top: 24px;">
-              © ${new Date().getFullYear()} Aura Sparkles · Handcrafted Luxury Scented Candles
-            </p>
-          </div>
-        `,
-      };
-
-      await transporter.sendMail(mailOptions);
-      console.log(`[Aura Email OTP] Dispatched OTP ${otp} via SMTP to ${cleanEmail}`);
-      return { success: true, provider: "smtp" };
-    } catch (err: any) {
-      console.error("[Aura Email OTP] SMTP dispatch failed:", err.message);
-      return { 
-        success: false, 
-        provider: "smtp", 
-        error: `Email delivery failed: ${err.message}` 
-      };
-    }
-  }
-
-  // If Resend gave an error (e.g. sandbox restriction)
-  if (lastResendError) {
-    return {
-      success: false,
-      provider: "resend",
-      error: lastResendError,
-    };
-  }
-
-  // If neither Resend nor SMTP is configured
-  console.warn(`[Aura Email OTP] Cannot send real email: No active email credentials in .env`);
-  return { 
-    success: false, 
-    provider: "unconfigured_smtp", 
-    error: "Email delivery service is pending configuration. Please verify aurasparkles.com at resend.com/domains or configure SMTP_PASS in .env." 
-  };
+  return sendTransactionalEmail({
+    to: cleanEmail,
+    subject: `Your Aura Sparkles Verification Code: ${otp}`,
+    html,
+    text,
+    logTag: "[Aura Email OTP]",
+  });
 }

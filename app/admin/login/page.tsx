@@ -3,13 +3,16 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Lock, ShieldCheck, ArrowRight, RefreshCw, AlertTriangle, KeyRound } from "lucide-react";
 
 function AdminLoginInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams.get("redirect") || "/admin";
+  const rawRedirect = searchParams.get("redirect") || "/admin";
+  const redirectTarget =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && !/[\r\n]/.test(rawRedirect)
+      ? rawRedirect
+      : "/admin";
 
   const [passcode, setPasscode] = useState("");
   const [username, setUsername] = useState("Store Administrator");
@@ -18,14 +21,14 @@ function AdminLoginInner() {
 
   // Check if already authenticated
   useEffect(() => {
-    fetch("/api/admin/auth/check")
+    fetch("/api/admin/auth/check", { cache: "no-store", credentials: "same-origin" })
       .then((res) => {
         if (res.ok) {
-          router.replace(redirectTarget);
+          window.location.assign(redirectTarget);
         }
       })
       .catch(() => {});
-  }, [redirectTarget, router]);
+  }, [redirectTarget]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,16 +44,23 @@ function AdminLoginInner() {
     try {
       const res = await fetch("/api/admin/auth/login", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ passcode: passcode.trim(), username }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { success?: boolean; error?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
       setIsLoading(false);
 
       if (res.ok && data.success) {
-        // Redirect to admin dashboard
-        router.replace(redirectTarget);
+        // Full navigation ensures Safari attaches the newly issued HttpOnly session cookie immediately
+        window.location.assign(redirectTarget);
       } else {
         setErrorMessage(data.error || "Invalid passcode. Access denied.");
       }

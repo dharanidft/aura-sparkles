@@ -188,7 +188,10 @@ export async function middleware(request: NextRequest) {
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(self)");
   response.headers.set("X-XSS-Protection", "1; mode=block");
 
-  if (isProd) {
+  const isHttps =
+    proto?.split(",")[0]?.trim().toLowerCase() === "https" ||
+    request.nextUrl.protocol === "https:";
+  if (isProd && !isLocalhost && isHttps) {
     response.headers.set(
       "Strict-Transport-Security",
       "max-age=63072000; includeSubDomains; preload"
@@ -198,13 +201,13 @@ export async function middleware(request: NextRequest) {
   // Modern Content-Security-Policy (supporting Analytics, Razorpay & Fonts)
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.jsdelivr.net https://www.googletagmanager.com https://connect.facebook.net",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.jsdelivr.net https://www.googletagmanager.com https://connect.facebook.net https://apis.google.com https://www.google.com https://www.gstatic.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://api.qrserver.com https://images.unsplash.com https://api.razorpay.com https://raw.githubusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://www.facebook.com",
+    "img-src 'self' data: blob: https://api.qrserver.com https://images.unsplash.com https://api.razorpay.com https://raw.githubusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://www.facebook.com https://www.gstatic.com",
     "media-src 'self' data: blob:",
-    "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://raw.githubusercontent.com http://localhost:2785 ws://localhost:2785 https://www.google-analytics.com https://analytics.google.com https://*.googletagmanager.com https://www.facebook.com",
-    "frame-src 'self' https://api.razorpay.com",
+    "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://raw.githubusercontent.com http://localhost:2785 ws://localhost:2785 https://www.google-analytics.com https://analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://www.google.com",
+    "frame-src 'self' https://api.razorpay.com https://*.firebaseapp.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

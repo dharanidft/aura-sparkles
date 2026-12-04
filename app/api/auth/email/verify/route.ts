@@ -8,6 +8,7 @@ import {
   linkOrdersToCustomer
 } from "@/lib/customer-store";
 import { createSessionToken, SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "@/lib/session";
+import { isHttpsRequest } from "@/lib/security";
 import { Customer } from "@/lib/customer-types";
 
 export const runtime = "nodejs";
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
       name: SESSION_COOKIE_NAME,
       value: sessionToken,
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttpsRequest(request),
       sameSite: "lax",
       maxAge: SESSION_MAX_AGE_SECONDS,
       path: "/",

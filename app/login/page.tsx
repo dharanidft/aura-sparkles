@@ -22,7 +22,11 @@ import { OtpInput } from "@/components/OtpInput";
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams.get("redirect") || "/account";
+  const rawRedirect = searchParams.get("redirect") || "/account";
+  const redirectTarget =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && !/[\r\n]/.test(rawRedirect)
+      ? rawRedirect
+      : "/account";
 
   const {
     isAuthenticated,

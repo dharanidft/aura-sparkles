@@ -165,6 +165,26 @@ export function verifyWebhookSignature(
 }
 
 /**
+ * Determines whether the incoming request arrived over HTTPS.
+ * Prevents setting `; Secure` cookies on local HTTP (`http://localhost:3000`)
+ * when running `next start` (`NODE_ENV=production`), where Safari drops `Secure` cookies.
+ */
+export function isHttpsRequest(request: Request): boolean {
+  const forwardedProto = request.headers.get("x-forwarded-proto");
+  if (forwardedProto) {
+    const primaryProto = forwardedProto.split(",")[0]?.trim().toLowerCase();
+    if (primaryProto === "https") return true;
+    if (primaryProto === "http") return false;
+  }
+
+  try {
+    return new URL(request.url).protocol === "https:";
+  } catch {
+    return request.url.toLowerCase().startsWith("https://");
+  }
+}
+
+/**
  * Asserts that a target file path resides strictly inside the base directory,
  * defeating path traversal exploits (e.g. `../../etc/passwd`).
  */

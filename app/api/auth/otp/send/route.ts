@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { 
   normalizePhoneNumber, 
   checkCanRequestOtp, 
-  generateOtp, 
+  generateOtp,
+  rollbackOtpRequest,
   dispatchOtpWhatsApp,
   dispatchOtpSms,
   dispatchOtpEmail
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
       const dispatchResult = await dispatchOtpEmail(cleanEmail, otp);
 
       if (!dispatchResult.success) {
+        rollbackOtpRequest(cleanEmail);
         return NextResponse.json(
           { 
             error: dispatchResult.error || "Failed to send verification code to email.",
@@ -94,6 +96,7 @@ export async function POST(request: Request) {
     }
 
     if (!dispatchResult.success) {
+      rollbackOtpRequest(normalized);
       return NextResponse.json(
         { 
           error: dispatchResult.error || "Failed to send WhatsApp verification code.",

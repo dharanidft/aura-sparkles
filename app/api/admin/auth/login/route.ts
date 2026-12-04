@@ -3,7 +3,8 @@ import crypto from "crypto";
 import { 
   getAdminPasscode, 
   createAdminSessionToken, 
-  ADMIN_COOKIE_NAME 
+  ADMIN_COOKIE_NAME,
+  isHttpsRequest,
 } from "@/lib/security";
 import { checkRateLimit, getClientIp, createRateLimitResponse } from "@/lib/rate-limit";
 import { logAdminAction } from "@/lib/audit-logger";
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
 
     // Success: Generate cryptographically signed admin session
     const token = createAdminSessionToken(username);
-    const isProd = process.env.NODE_ENV === "production";
+    const isHttps = isHttpsRequest(request);
 
     logAdminAction({
       action: "AUTH_ADMIN_LOGIN_SUCCESS",
@@ -82,8 +83,8 @@ export async function POST(request: Request) {
       username,
     });
 
-    // Set secure, HTTP-only cookie
-    const secureFlag = isProd ? "; Secure" : "";
+    // Set secure, HTTP-only cookie (omit Secure flag only on local plain HTTP so Safari retains it)
+    const secureFlag = isHttps ? "; Secure" : "";
     response.headers.set(
       "Set-Cookie",
       `${ADMIN_COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400${secureFlag}`

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import path from "path";
-import nodemailer from "nodemailer";
+import { sendTransactionalEmail } from "./email-delivery";
 import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 interface EmailLinkRecord {
@@ -192,88 +192,60 @@ export function verifyEmailSignInToken(email: string, rawToken: string): { valid
 }
 
 /**
- * Dispatches the sign-in link via GoDaddy SMTP or logs for development
+ * Dispatches the sign-in link via Resend, configured SMTP, or Gmail SMTP
  */
 export async function sendEmailSignInMessage(
   email: string,
   signInUrl: string
 ): Promise<{ success: boolean; error?: string; devUrl?: string }> {
   const cleanEmail = email.trim().toLowerCase();
+  const year = new Date().getFullYear();
 
-  const smtpHost = process.env.SMTP_HOST || "smtpout.secureserver.net";
-  const smtpUser = process.env.SMTP_USER || "contact@aurasparkles.com";
-  const smtpPass = process.env.SMTP_PASS;
+  const text = `AURA SPARKLES — Pure · Elegant · You\n\nYour Secure Sign-In Link:\n${signInUrl}\n\nClick the link above to sign in to your Aura Sparkles account. This link is valid for 15 minutes.\nIf you did not request this link, you can safely ignore this email.\n\n© ${year} Aura Sparkles · Handcrafted Luxury Scented Candles`;
 
-  const isPlaceholderPass = !smtpPass || smtpPass === "Your_GoDaddy_Email_Password_Here";
+  const html = `
+    <div style="font-family: 'Georgia', serif; max-width: 580px; margin: 0 auto; background-color: #FAF7F2; padding: 32px 24px; border-radius: 20px; border: 1px solid #EAE0D5;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <h1 style="color: #452638; letter-spacing: 0.18em; font-size: 24px; text-transform: uppercase; margin: 0;">AURA SPARKLES</h1>
+        <p style="color: #B69A62; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; margin-top: 4px;">Pure · Elegant · You</p>
+      </div>
 
-  if (!isPlaceholderPass) {
-    try {
-      const rawPort = process.env.SMTP_PORT;
-      const smtpPort = rawPort ? parseInt(rawPort, 10) : 465;
-      const smtpSecure = process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === "true" : smtpPort === 465;
+      <div style="background-color: #ffffff; padding: 28px; border-radius: 16px; border: 1px solid #EAE0D5; text-align: center;">
+        <h2 style="color: #452638; font-size: 20px; margin-top: 0;">Your Secure Sign-In Link</h2>
+        <p style="color: #766E65; font-size: 13px; line-height: 1.6; margin-bottom: 24px;">
+          Click the gold button below to securely sign in to your Aura Sparkles account. No password or numeric OTP is required.
+        </p>
 
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpSecure,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-      });
+        <a href="${signInUrl}" style="display: inline-block; background-color: #452638; color: #ffffff; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; padding: 14px 32px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 12px rgba(69, 38, 56, 0.2);">
+          Sign In to Aura Sparkles
+        </a>
 
-      const mailOptions = {
-        from: `"Aura Sparkles" <${smtpUser}>`,
-        to: cleanEmail,
-        subject: "Your Secure Sign-In Link — Aura Sparkles",
-        text: `AURA SPARKLES — Pure · Elegant · You\n\nYour Secure Sign-In Link:\n${signInUrl}\n\nClick the link above to sign in to your Aura Sparkles account. This link is valid for 15 minutes.\nIf you did not request this link, you can safely ignore this email.\n\n© ${new Date().getFullYear()} Aura Sparkles · Handcrafted Luxury Scented Candles`,
-        html: `
-          <div style="font-family: 'Georgia', serif; max-width: 580px; margin: 0 auto; background-color: #FAF7F2; padding: 32px 24px; border-radius: 20px; border: 1px solid #EAE0D5;">
-            <div style="text-align: center; margin-bottom: 24px;">
-              <h1 style="color: #452638; letter-spacing: 0.18em; font-size: 24px; text-transform: uppercase; margin: 0;">AURA SPARKLES</h1>
-              <p style="color: #B69A62; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; margin-top: 4px;">Pure · Elegant · You</p>
-            </div>
+        <p style="color: #A89F91; font-size: 11px; margin-top: 24px; line-height: 1.5;">
+          This link is valid for 15 minutes. If you did not request this link, you can safely ignore this email.
+        </p>
+      </div>
 
-            <div style="background-color: #ffffff; padding: 28px; border-radius: 16px; border: 1px solid #EAE0D5; text-align: center;">
-              <h2 style="color: #452638; font-size: 20px; margin-top: 0;">Your Secure Sign-In Link</h2>
-              <p style="color: #766E65; font-size: 13px; line-height: 1.6; margin-bottom: 24px;">
-                Click the gold button below to securely sign in to your Aura Sparkles account. No password or numeric OTP is required.
-              </p>
+      <p style="color: #A89F91; font-size: 10px; text-align: center; margin-top: 24px;">
+        © ${year} Aura Sparkles · Handcrafted Luxury Scented Candles
+      </p>
+    </div>
+  `;
 
-              <a href="${signInUrl}" style="display: inline-block; background-color: #452638; color: #ffffff; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; padding: 14px 32px; border-radius: 12px; text-decoration: none; box-shadow: 0 4px 12px rgba(69, 38, 56, 0.2);">
-                Sign In to Aura Sparkles
-              </a>
+  const result = await sendTransactionalEmail({
+    to: cleanEmail,
+    subject: "Your Secure Sign-In Link — Aura Sparkles",
+    html,
+    text,
+    logTag: "[Aura Email Link Auth]",
+  });
 
-              <p style="color: #A89F91; font-size: 11px; margin-top: 24px; line-height: 1.5;">
-                This link is valid for 15 minutes. If you did not request this link, you can safely ignore this email.
-              </p>
-            </div>
-
-            <p style="color: #A89F91; font-size: 10px; text-align: center; margin-top: 24px;">
-              © ${new Date().getFullYear()} Aura Sparkles · Handcrafted Luxury Scented Candles
-            </p>
-          </div>
-        `,
-      };
-
-      await transporter.sendMail(mailOptions);
-      console.log(`[Aura Auth] Sign-in link email dispatched via SMTP to ${cleanEmail}`);
-      return { success: true };
-    } catch (err: any) {
-      console.error("[Aura Auth] SMTP dispatch failed:", err.message);
-      return { 
-        success: false, 
-        error: `SMTP dispatch failed: ${err.message}`, 
-        devUrl: signInUrl 
-      };
-    }
+  if (result.success) {
+    return { success: true };
   }
 
-  // Fallback when SMTP_PASS is placeholder or missing
-  console.log(`[Aura Email Link Auth] Link generated for ${cleanEmail}: ${signInUrl}`);
-  return { 
-    success: false, 
-    error: "SMTP credentials not configured (SMTP_PASS is a placeholder).", 
-    devUrl: signInUrl 
+  return {
+    success: false,
+    error: result.error,
+    devUrl: signInUrl,
   };
 }

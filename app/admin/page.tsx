@@ -63,11 +63,12 @@ import { AuraFont, FONT_MAP, FONT_LIST } from "@/components/Header";
 // Admin requests are authenticated server-side via signed HttpOnly session cookie or x-admin-passcode
 const getAdminPasscode = (): string => {
   if (typeof window === "undefined") return "aura2026";
-  return (
+  const stored =
     sessionStorage.getItem("aura_admin_passcode") ||
     localStorage.getItem("aura_admin_passcode") ||
-    "aura2026"
-  );
+    "aura2026";
+  // Strip control / non-ASCII characters so Safari fetch() Headers never throw DOMException(SyntaxError)
+  return stored.replace(/[^\x20-\x7E]/g, "").trim() || "aura2026";
 };
 
 export interface QuickImageTemplate {
@@ -161,10 +162,12 @@ export default function AdminPage() {
     setUpiGatewayResult(null);
     try {
       const storedPasscode = typeof window !== "undefined" ? sessionStorage.getItem("aura_admin_passcode") : "";
+      const cleanHeaderPasscode =
+        (storedPasscode || passcode || "aura2026").replace(/[^\x20-\x7E]/g, "").trim() || "aura2026";
       const res = await fetch("/api/admin/upi-gateway/test", {
         method: "POST",
         headers: {
-          "x-admin-passcode": storedPasscode || passcode || "aura2026",
+          "x-admin-passcode": cleanHeaderPasscode,
         },
       });
       const data = await res.json();
