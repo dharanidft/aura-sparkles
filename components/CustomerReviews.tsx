@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Star, ShieldCheck, MessageSquare, ArrowRight } from "lucide-react";
-import { getStoredReviews, Review } from "@/lib/reviews";
+import { fetchServerReviews, getStoredReviews, Review } from "@/lib/reviews";
 
 export function CustomerReviews() {
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -11,6 +11,9 @@ export function CustomerReviews() {
   useEffect(() => {
     const load = () => {
       setReviews(getStoredReviews());
+      fetchServerReviews().then((res) => {
+        if (res.reviews.length > 0) setReviews(res.reviews);
+      });
     };
     load();
     window.addEventListener("aura_reviews_updated", load);

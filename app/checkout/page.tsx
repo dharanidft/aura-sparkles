@@ -213,13 +213,7 @@ export default function CheckoutPage() {
       return;
     }
 
-    // Login requirement check (Section 7)
-    if (!isAuthenticated) {
-      openAuthModal();
-      setErrorMessage("Please sign in with WhatsApp OTP or Email to place your order and track live shipments.");
-      return;
-    }
-
+    // Allow frictionless Guest Checkout (logged-in accounts auto-fill and link orders automatically; guests track via accessKey)
     // Phone validation (10 digits starting with 6-9)
     const phoneClean = phone.trim().replace(/\D/g, "");
     const phoneRegex = /^[6-9]\d{9}$/;
@@ -274,8 +268,8 @@ export default function CheckoutPage() {
       isDefault: addresses.length === 0
     };
 
-    // If new address entered and checkbox checked, save to customer account
-    if (saveAddressToAccount && (!selectedAddressId || useNewAddress)) {
+    // If authenticated & new address entered and checkbox checked, save to customer account
+    if (isAuthenticated && saveAddressToAccount && (!selectedAddressId || useNewAddress)) {
       try {
         await saveAddress(deliveryAddressSnapshot);
       } catch (e) {
@@ -352,7 +346,7 @@ export default function CheckoutPage() {
           discount,
           discountCode: appliedCoupon?.code,
           shippingFee,
-          total: finalTotal,
+          total: orderData.amount || finalTotal,
           shippingAddress,
           paymentMethod: "COD",
           paymentStatus: "COD",
@@ -363,7 +357,8 @@ export default function CheckoutPage() {
 
         saveOrderToStorage(completeOrder);
         clearCart();
-        router.push(`/order-success/${completeOrder.id}`);
+        const keyParam = orderData.accessKey ? `?key=${encodeURIComponent(orderData.accessKey)}` : "";
+        router.push(`/order-success/${completeOrder.id}${keyParam}`);
         return;
       }
     } catch (err: any) {
@@ -434,25 +429,25 @@ export default function CheckoutPage() {
                   )}
                 </div>
 
-                {/* Unauthenticated Visitor Prompt */}
+                {/* Optional Express Sign-In Prompt (Guest Checkout stays open below) */}
                 {!isAuthenticated && (
                   <div className="bg-[#FAF3EE] rounded-2xl p-4 sm:p-5 border border-[#E8C9C5] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center space-x-2">
-                        <MessageSquare className="w-4 h-4 text-emerald-600" />
-                        <h3 className="font-serif text-base font-semibold text-[#452638]">Returning Customer?</h3>
+                        <MessageSquare className="w-4 h-4 text-[#B69A62]" />
+                        <h3 className="font-serif text-base font-semibold text-[#452638]">Guest Checkout or Instant Sign-In</h3>
                       </div>
                       <p className="text-xs text-[#766E65]">
-                        Sign in via WhatsApp OTP to auto-fill saved addresses and track live orders.
+                        Checkout seamlessly below as a guest, or sign in via Email / WhatsApp to auto-fill saved addresses.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => openAuthModal()}
-                      className="min-h-[44px] px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs uppercase tracking-wider font-semibold rounded-xl transition-all whitespace-nowrap shadow-xs active:scale-[0.99] flex items-center justify-center space-x-2"
+                      className="min-h-[44px] px-5 py-2.5 bg-[#452638] hover:bg-[#5D354D] text-white text-xs uppercase tracking-wider font-semibold rounded-xl transition-all whitespace-nowrap shadow-xs active:scale-[0.99] flex items-center justify-center space-x-2"
                     >
-                      <MessageSquare className="w-3.5 h-3.5 text-emerald-200" />
-                      <span>Sign In with WhatsApp</span>
+                      <User className="w-3.5 h-3.5 text-[#B69A62]" />
+                      <span>Sign In (Optional)</span>
                     </button>
                   </div>
                 )}
@@ -988,7 +983,7 @@ export default function CheckoutPage() {
                 </button>
 
                 <p className="text-center text-[10px] text-[#766E65]">
-                  By confirming, you agree to Aura Sparkles terms of service &amp; privacy policy.
+                  No account required · Direct UPI &amp; Cash on Delivery supported across 19,000+ Indian PIN codes.
                 </p>
               </div>
 

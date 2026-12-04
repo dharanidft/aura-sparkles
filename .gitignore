@@ -37,6 +37,9 @@ data/payment-proofs/*
 
 # Runtime QR & Audit logs
 data/admin-audit.json
+data/otp-store.json
+data/email-links.json
+data/rate-limits.json
 public/images/openwa-qr.png
 skills-main/
 OpenWA-plugins-main/

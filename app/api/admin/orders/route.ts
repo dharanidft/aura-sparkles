@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import path from "path";
 import { 
   getAllStoredOrders, 
   getStoredOrderById, 
@@ -7,11 +8,11 @@ import {
   generateAuraOrderId, 
   generateAccessKey 
 } from "@/lib/order-store";
+import { withFileMutex } from "@/lib/json-store";
 import { 
   OrderPaymentStatus, 
   OrderLifecycleStatus, 
   StoredOrder, 
-  ShipmentDetails,
   OrderAuditLogEntry 
 } from "@/lib/upi-types";
 import { verifyAdminRequest } from "@/lib/security";
@@ -22,9 +23,14 @@ import {
   getAllWhatsAppMessages 
 } from "@/lib/whatsapp-notifications";
 import { getAllCustomers } from "@/lib/customer-store";
-import { INITIAL_PRODUCTS } from "@/lib/products-data";
+import { 
+  getAuthoritativeProducts, 
+  decrementProductInventory, 
+  restoreProductInventory 
+} from "@/lib/product-store";
 
 export const runtime = "nodejs";
+const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
 
 // GET all orders, messages, or customer CRM records
 export async function GET(request: Request) {
@@ -113,24 +119,31 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "At least one order product must be selected." }, { status: 400 });
     }
 
-    // Build validated items
+    // Build validated items from authoritative catalogue
+    const authoritativeProducts = getAuthoritativeProducts();
     let subtotalPaise = 0;
-    const validatedItems = [];
+    const validatedItems: StoredOrder["items"] = [];
+    const inventoryLines: Array<{ productId: string; quantity: number }> = [];
 
     for (const item of items) {
-      const p = INITIAL_PRODUCTS.find((prod) => prod.id === item.productId || prod.id === item.product?.id);
+      const targetId = item.productId || item.product?.id;
+      const p = authoritativeProducts.find((prod) => prod.id === targetId);
       const unitPrice = item.unitPrice || p?.price || 249;
       const unitPricePaise = Math.round(unitPrice * 100);
       const qty = Math.max(1, parseInt(item.quantity || 1, 10));
       subtotalPaise += unitPricePaise * qty;
 
-      const baseProduct = p || INITIAL_PRODUCTS[0];
+      const baseProduct = p || authoritativeProducts[0];
       const productObj = {
         ...baseProduct,
-        id: item.productId || baseProduct.id,
+        id: targetId || baseProduct.id,
         name: item.name || baseProduct.name,
         price: unitPrice,
       };
+
+      if (p) {
+        inventoryLines.push({ productId: p.id, quantity: qty });
+      }
 
       validatedItems.push({
         product: productObj,
@@ -140,60 +153,71 @@ export async function POST(request: Request) {
     }
 
     const totalPaise = Math.max(0, subtotalPaise + shippingPaise - discountPaise);
-    const orderId = generateAuraOrderId();
+    const normalizedOrderStatus = (String(orderStatus).toUpperCase() === "CONFIRMED" ? "CONFIRMED" : orderStatus) as OrderLifecycleStatus;
     const accessKey = generateAccessKey();
     const now = new Date().toISOString();
 
-    const storedOrder: StoredOrder = {
-      orderId,
-      customerDetails: {
-        fullName: customerDetails.fullName,
-        email: customerDetails.email || "",
-        phone: customerDetails.phone,
-        addressLine1: customerDetails.addressLine1 || "Studio Direct Pickup / Not specified",
-        addressLine2: customerDetails.addressLine2 || "",
-        landmark: customerDetails.landmark || "",
-        city: customerDetails.city || "Chennai",
-        state: customerDetails.state || "Tamil Nadu",
-        pincode: (customerDetails.pincode || "600095").replace(/\D/g, "").slice(0, 6),
-      },
-      items: validatedItems,
-      subtotalPaise,
-      shippingPaise,
-      discountPaise,
-      totalPaise,
-      currency: "INR",
-      paymentMethod,
-      paymentStatus: paymentStatus as OrderPaymentStatus,
-      orderStatus: orderStatus as OrderLifecycleStatus,
-      source,
-      createdAt: now,
-      updatedAt: now,
-      accessKey,
-      auditTrail: [
-        {
-          id: `AUDIT-${crypto.randomBytes(4).toString("hex")}`,
-          timestamp: now,
-          action: "MANUAL_ORDER_CREATED",
-          changedByRole: "ADMIN",
-          author: auth.username,
-          newStatus: orderStatus,
-          notes: notes || `Manual order created via Admin Dashboard (Source: ${source})`,
-        },
-      ],
-      adminAuditLog: [
-        {
-          action: "MANUAL_ORDER_CREATED",
-          admin: auth.username,
-          timestamp: now,
-          previousStatus: "PENDING_PAYMENT",
-          newStatus: paymentStatus as OrderPaymentStatus,
-          reason: `Manual order created (Source: ${source})`,
-        },
-      ],
-    };
+    const storedOrder = await withFileMutex(ORDERS_FILE, async () => {
+      if (normalizedOrderStatus !== "CANCELLED" && inventoryLines.length > 0) {
+        // Deduct available stock without blocking manual studio overrides if low
+        decrementProductInventory(inventoryLines);
+      }
 
-    saveStoredOrder(storedOrder);
+      const orderId = generateAuraOrderId();
+      const orderRecord: StoredOrder = {
+        orderId,
+        customerDetails: {
+          fullName: customerDetails.fullName,
+          email: customerDetails.email || "",
+          phone: customerDetails.phone,
+          addressLine1: customerDetails.addressLine1 || "Studio Direct Pickup / Not specified",
+          addressLine2: customerDetails.addressLine2 || "",
+          landmark: customerDetails.landmark || "",
+          city: customerDetails.city || "Chennai",
+          state: customerDetails.state || "Tamil Nadu",
+          pincode: (customerDetails.pincode || "600095").replace(/\D/g, "").slice(0, 6),
+        },
+        items: validatedItems,
+        subtotalPaise,
+        shippingPaise,
+        discountPaise,
+        totalPaise,
+        currency: "INR",
+        paymentMethod,
+        paymentStatus: paymentStatus as OrderPaymentStatus,
+        orderStatus: normalizedOrderStatus,
+        source,
+        createdAt: now,
+        updatedAt: now,
+        accessKey,
+        auditTrail: [
+          {
+            id: `AUDIT-${crypto.randomBytes(4).toString("hex")}`,
+            timestamp: now,
+            action: "MANUAL_ORDER_CREATED",
+            changedByRole: "ADMIN",
+            author: auth.username,
+            newStatus: normalizedOrderStatus,
+            notes: notes || `Manual order created via Admin Dashboard (Source: ${source})`,
+          },
+        ],
+        adminAuditLog: [
+          {
+            action: "MANUAL_ORDER_CREATED",
+            admin: auth.username,
+            timestamp: now,
+            previousStatus: "PENDING_PAYMENT",
+            newStatus: paymentStatus as OrderPaymentStatus,
+            reason: `Manual order created (Source: ${source})`,
+          },
+        ],
+      };
+
+      saveStoredOrder(orderRecord);
+      return orderRecord;
+    });
+
+    const orderId = storedOrder.orderId;
 
     logAdminAction({
       action: "MANUAL_ORDER_CREATED",
@@ -244,98 +268,127 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Order ID is required." }, { status: 400 });
     }
 
-    const order = getStoredOrderById(orderId);
-    if (!order) {
-      return NextResponse.json({ error: "Order not found." }, { status: 404 });
-    }
-
-    const now = new Date().toISOString();
-    const author = adminName || auth.username || "Administrator";
-    const previousPaymentStatus = order.paymentStatus;
-    const previousOrderStatus = order.orderStatus;
-    let paymentVerifiedJustNow = false;
-    let orderStatusChanged = false;
-
-    // 1. Payment status transition
-    if (newPaymentStatus && newPaymentStatus !== previousPaymentStatus) {
-      order.paymentStatus = newPaymentStatus as OrderPaymentStatus;
-      
-      // If payment is approved/verified, automatically advance orderStatus to CONFIRMED
-      if (newPaymentStatus === "PAID" || newPaymentStatus === "CONFIRMED") {
-        order.orderStatus = "CONFIRMED";
-        paymentVerifiedJustNow = true;
+    const patchResult = await withFileMutex(ORDERS_FILE, async () => {
+      const order = getStoredOrderById(orderId);
+      if (!order) {
+        return { error: "Order not found.", status: 404 as const };
       }
 
-      if (order.proof) {
-        order.proof.verificationNote = verificationNote || order.proof.verificationNote;
+      const now = new Date().toISOString();
+      const author = adminName || auth.username || "Administrator";
+      const previousPaymentStatus = order.paymentStatus;
+      const previousOrderStatus = order.orderStatus;
+      let paymentVerifiedJustNow = false;
+      let orderStatusChanged = false;
+
+      // 1. Payment status transition
+      if (newPaymentStatus && newPaymentStatus !== previousPaymentStatus) {
+        order.paymentStatus = newPaymentStatus as OrderPaymentStatus;
+
+        // If payment is approved/verified, automatically advance orderStatus to CONFIRMED
         if (newPaymentStatus === "PAID" || newPaymentStatus === "CONFIRMED") {
-          order.proof.verificationStatus = "VERIFIED";
-          order.proof.verifiedBy = author;
-          order.proof.verifiedAt = now;
-        } else if (newPaymentStatus === "PAYMENT_REJECTED") {
-          order.proof.verificationStatus = "REJECTED";
-          order.proof.verifiedBy = author;
-          order.proof.verifiedAt = now;
+          order.orderStatus = "CONFIRMED";
+          paymentVerifiedJustNow = true;
+        }
+
+        if (order.proof) {
+          order.proof.verificationNote = verificationNote || order.proof.verificationNote;
+          if (newPaymentStatus === "PAID" || newPaymentStatus === "CONFIRMED") {
+            order.proof.verificationStatus = "VERIFIED";
+            order.proof.verifiedBy = author;
+            order.proof.verifiedAt = now;
+          } else if (newPaymentStatus === "PAYMENT_REJECTED") {
+            order.proof.verificationStatus = "REJECTED";
+            order.proof.verifiedBy = author;
+            order.proof.verifiedAt = now;
+          }
         }
       }
-    }
 
-    // 2. Order lifecycle transition
-    if (newOrderStatus && newOrderStatus !== previousOrderStatus) {
-      order.orderStatus = newOrderStatus as OrderLifecycleStatus;
-      orderStatusChanged = true;
-    }
-
-    // 3. Shipment assignment / update
-    if (shipment) {
-      order.shipment = {
-        courierName: shipment.courierName || "Shiprocket",
-        awbNumber: shipment.awbNumber || "",
-        trackingUrl: shipment.trackingUrl || "",
-        shippedAt: shipment.shippedAt || now,
-        pickupScheduledAt: shipment.pickupScheduledAt,
-        estimatedDeliveryDate: shipment.estimatedDeliveryDate,
-        deliveredAt: shipment.deliveredAt,
-        currentCourierStatus: shipment.currentCourierStatus || "In Transit",
-      };
-      if (newOrderStatus !== "DELIVERED") {
-        order.orderStatus = "SHIPPED";
+      // 2. Order lifecycle transition
+      if (newOrderStatus && newOrderStatus !== previousOrderStatus) {
+        order.orderStatus = newOrderStatus as OrderLifecycleStatus;
         orderStatusChanged = true;
+
+        const prevUpper = String(previousOrderStatus || "").toUpperCase();
+        const nextUpper = String(newOrderStatus || "").toUpperCase();
+        const lineItems = (order.items || []).map((i: any) => ({
+          productId: i.product?.id || i.productId,
+          quantity: i.quantity || 1,
+        })).filter((li) => Boolean(li.productId));
+
+        if (prevUpper !== "CANCELLED" && nextUpper === "CANCELLED") {
+          restoreProductInventory(lineItems);
+        } else if (prevUpper === "CANCELLED" && nextUpper !== "CANCELLED") {
+          decrementProductInventory(lineItems);
+        }
       }
-    }
 
-    order.updatedAt = now;
+      // 3. Shipment assignment / update
+      if (shipment) {
+        order.shipment = {
+          courierName: shipment.courierName || "Shiprocket",
+          awbNumber: shipment.awbNumber || "",
+          trackingUrl: shipment.trackingUrl || "",
+          shippedAt: shipment.shippedAt || now,
+          pickupScheduledAt: shipment.pickupScheduledAt,
+          estimatedDeliveryDate: shipment.estimatedDeliveryDate,
+          deliveredAt: shipment.deliveredAt,
+          currentCourierStatus: shipment.currentCourierStatus || "In Transit",
+        };
+        if (newOrderStatus !== "DELIVERED") {
+          order.orderStatus = "SHIPPED";
+          orderStatusChanged = true;
+        }
+      }
 
-    // 4. Record audit entry
-    if (!order.auditTrail) {
-      order.auditTrail = [];
-    }
-    const auditEntry: OrderAuditLogEntry = {
-      id: `AUDIT-${crypto.randomBytes(4).toString("hex")}`,
-      timestamp: now,
-      action: `STATUS_CHANGE_${order.orderStatus}`,
-      changedByRole: "ADMIN",
-      author,
-      previousStatus: `${previousOrderStatus} / ${previousPaymentStatus}`,
-      newStatus: `${order.orderStatus} / ${order.paymentStatus}`,
-      reason: verificationNote || `Updated by ${author}`,
-      notes: verificationNote,
-      metadata: { newPaymentStatus, newOrderStatus, shipment },
-    };
-    order.auditTrail.unshift(auditEntry);
+      order.updatedAt = now;
 
-    // Keep legacy adminAuditLog populated for backwards compatibility
-    if (!order.adminAuditLog) order.adminAuditLog = [];
-    order.adminAuditLog.push({
-      action: `STATUS_CHANGED_TO_${order.orderStatus}`,
-      admin: author,
-      timestamp: now,
-      previousStatus: previousPaymentStatus,
-      newStatus: order.paymentStatus,
-      reason: verificationNote || `Updated by ${author}`,
+      // 4. Record audit entry
+      if (!order.auditTrail) {
+        order.auditTrail = [];
+      }
+      const auditEntry: OrderAuditLogEntry = {
+        id: `AUDIT-${crypto.randomBytes(4).toString("hex")}`,
+        timestamp: now,
+        action: `STATUS_CHANGE_${order.orderStatus}`,
+        changedByRole: "ADMIN",
+        author,
+        previousStatus: `${previousOrderStatus} / ${previousPaymentStatus}`,
+        newStatus: `${order.orderStatus} / ${order.paymentStatus}`,
+        reason: verificationNote || `Updated by ${author}`,
+        notes: verificationNote,
+        metadata: { newPaymentStatus, newOrderStatus, shipment },
+      };
+      order.auditTrail.unshift(auditEntry);
+
+      // Keep legacy adminAuditLog populated for backwards compatibility
+      if (!order.adminAuditLog) order.adminAuditLog = [];
+      order.adminAuditLog.push({
+        action: `STATUS_CHANGED_TO_${order.orderStatus}`,
+        admin: author,
+        timestamp: now,
+        previousStatus: previousPaymentStatus,
+        newStatus: order.paymentStatus,
+        reason: verificationNote || `Updated by ${author}`,
+      });
+
+      saveStoredOrder(order);
+      return {
+        order,
+        author,
+        previousOrderStatus,
+        previousPaymentStatus,
+        paymentVerifiedJustNow,
+        orderStatusChanged,
+      };
     });
 
-    saveStoredOrder(order);
+    if ("error" in patchResult) {
+      return NextResponse.json({ error: patchResult.error }, { status: patchResult.status });
+    }
+
+    const { order, author, previousOrderStatus, previousPaymentStatus, paymentVerifiedJustNow, orderStatusChanged } = patchResult;
 
     logAdminAction({
       action: `ORDER_UPDATED_${order.orderId}`,

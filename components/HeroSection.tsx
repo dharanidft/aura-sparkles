@@ -265,7 +265,7 @@ export function HeroSection() {
                   fallbackTitle={featuredProduct.name}
                   className={`w-full h-full object-contain p-2 transition-transform duration-[1.2s] ease-out group-hover:scale-105`}
                 />
-                
+
                 {/* Aura Sparkles Authenticity Mark */}
                 <div className="absolute top-4 left-4 z-10 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#D6D3D1]">
                   <div className="relative w-5 h-5 rounded-full overflow-hidden flex-shrink-0">

@@ -1,34 +1,22 @@
-import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { Customer, CustomerAddress } from "./customer-types";
 import { getAllStoredOrders, saveStoredOrder } from "./order-store";
+import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const CUSTOMERS_FILE = path.join(DATA_DIR, "customers.json");
 const ADDRESSES_FILE = path.join(DATA_DIR, "addresses.json");
 
 function ensureCustomerDirectories() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(CUSTOMERS_FILE)) {
-    fs.writeFileSync(CUSTOMERS_FILE, JSON.stringify([]), "utf8");
-  }
-  if (!fs.existsSync(ADDRESSES_FILE)) {
-    fs.writeFileSync(ADDRESSES_FILE, JSON.stringify([]), "utf8");
-  }
+  ensureJsonFile(CUSTOMERS_FILE, []);
+  ensureJsonFile(ADDRESSES_FILE, []);
 }
 
 export function getAllCustomers(): Customer[] {
   ensureCustomerDirectories();
-  try {
-    const raw = fs.readFileSync(CUSTOMERS_FILE, "utf8");
-    return JSON.parse(raw) as Customer[];
-  } catch (err) {
-    console.error("Error reading customers store:", err);
-    return [];
-  }
+  const parsed = readJsonSafeSync<Customer[]>(CUSTOMERS_FILE, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 export function getCustomerByUid(uid: string): Customer | null {
@@ -67,15 +55,18 @@ export function saveCustomer(customer: Customer): void {
   );
 
   if (existingIdx >= 0) {
+    const existing = customers[existingIdx];
     customers[existingIdx] = {
-      ...customers[existingIdx],
+      ...existing,
       ...customer,
+      // Canonical UID is immutable once assigned so addresses & orders remain linked
+      uid: existing.uid,
       updatedAt: new Date().toISOString(),
     };
   } else {
     customers.unshift(customer);
   }
-  fs.writeFileSync(CUSTOMERS_FILE, JSON.stringify(customers, null, 2), "utf8");
+  writeJsonAtomicSync(CUSTOMERS_FILE, customers);
 }
 
 export function generateCustomerUid(): string {
@@ -92,13 +83,8 @@ export function generateAddressId(): string {
 
 export function getAllAddresses(): CustomerAddress[] {
   ensureCustomerDirectories();
-  try {
-    const raw = fs.readFileSync(ADDRESSES_FILE, "utf8");
-    return JSON.parse(raw) as CustomerAddress[];
-  } catch (err) {
-    console.error("Error reading addresses store:", err);
-    return [];
-  }
+  const parsed = readJsonSafeSync<CustomerAddress[]>(ADDRESSES_FILE, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 export function getCustomerAddresses(customerUid: string): CustomerAddress[] {
@@ -140,7 +126,7 @@ export function saveCustomerAddress(address: CustomerAddress): void {
     addresses.push(address);
   }
 
-  fs.writeFileSync(ADDRESSES_FILE, JSON.stringify(addresses, null, 2), "utf8");
+  writeJsonAtomicSync(ADDRESSES_FILE, addresses);
 
   // Sync default address reference on customer record
   const customer = getCustomerByUid(address.customerUid);
@@ -183,7 +169,7 @@ export function deleteCustomerAddress(addressId: string, customerUid: string): b
     }
   }
 
-  fs.writeFileSync(ADDRESSES_FILE, JSON.stringify(remaining, null, 2), "utf8");
+  writeJsonAtomicSync(ADDRESSES_FILE, remaining);
   return true;
 }
 
@@ -200,7 +186,7 @@ export function setDefaultCustomerAddress(addressId: string, customerUid: string
     }
   }
 
-  fs.writeFileSync(ADDRESSES_FILE, JSON.stringify(addresses, null, 2), "utf8");
+  writeJsonAtomicSync(ADDRESSES_FILE, addresses);
 
   const customer = getCustomerByUid(customerUid);
   if (customer) {

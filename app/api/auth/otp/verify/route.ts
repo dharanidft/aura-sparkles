@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { normalizePhoneNumber, verifyOtp } from "@/lib/otp-service";
+import { verifyFirebaseIdToken } from "@/lib/firebase-server";
 import { 
   getCustomerByPhone, 
   getCustomerByEmail,
@@ -21,8 +22,8 @@ export async function POST(request: Request) {
     const otpCode = body.otpCode || body.otp;
     const countryCode = body.countryCode || "+91";
     const displayName = body.displayName;
-    const firebasePhone = body.firebasePhone;
-    const firebaseUid = body.firebaseUid;
+    const firebaseIdToken = body.firebaseIdToken || body.idToken;
+    const rawFirebasePhone = body.firebasePhone;
 
     // ──────────────────────────────────────────────────────────────────────────
     // Scenario A: Email OTP Verification
@@ -102,10 +103,25 @@ export async function POST(request: Request) {
     // Scenario B: Mobile Phone OTP Verification
     // ──────────────────────────────────────────────────────────────────────────
     let targetPhone = "";
+    let verifiedFirebaseUid: string | undefined;
 
-    // 1. Verification Mode: Firebase verified credentials passed from client
-    if (firebasePhone) {
-      targetPhone = normalizePhoneNumber(firebasePhone, countryCode);
+    // 1. Verification Mode: Server-side Firebase ID token verification
+    if (firebaseIdToken) {
+      const tokenCheck = await verifyFirebaseIdToken(String(firebaseIdToken));
+      if (!tokenCheck.valid || !tokenCheck.user?.phoneNumber) {
+        return NextResponse.json(
+          { error: tokenCheck.error || "Invalid or unverified Firebase phone token." },
+          { status: 401 }
+        );
+      }
+      targetPhone = normalizePhoneNumber(tokenCheck.user.phoneNumber, countryCode);
+      verifiedFirebaseUid = tokenCheck.user.uid;
+    } else if (rawFirebasePhone) {
+      // Reject unverified raw client claims to prevent account takeover
+      return NextResponse.json(
+        { error: "Missing verifiable Firebase ID token for phone authentication." },
+        { status: 401 }
+      );
     } else {
       // 2. Server OTP verification
       if (!phoneNumber || !otpCode) {
@@ -134,7 +150,7 @@ export async function POST(request: Request) {
 
     if (!existingCustomer) {
       isNewCustomer = true;
-      const uid = firebaseUid || generateCustomerUid();
+      const uid = verifiedFirebaseUid || generateCustomerUid();
       customer = {
         uid,
         phoneNumber: targetPhone,
@@ -156,11 +172,11 @@ export async function POST(request: Request) {
       saveCustomer(customer);
     }
 
-    // 4. Link any past guest orders matching this mobile number
-    linkOrdersToCustomer(customer.uid, customer.phoneNumber);
+    // 4. Link any past guest orders matching this customer's email or mobile number
+    linkOrdersToCustomer(customer.uid, customer.email, customer.phoneNumber);
 
     // 5. Generate signed cryptographic session token
-    const sessionToken = createSessionToken(customer.uid, customer.phoneNumber);
+    const sessionToken = createSessionToken(customer.uid, customer.email || customer.phoneNumber || "", customer.phoneNumber);
 
     // 6. Fetch saved addresses
     const addresses = getCustomerAddresses(customer.uid);

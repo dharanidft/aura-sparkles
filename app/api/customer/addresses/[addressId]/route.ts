@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import path from "path";
 import { getAuthenticatedCustomerFromRequest } from "@/lib/session";
 import { deleteCustomerAddress, getCustomerAddresses, getAddressById } from "@/lib/customer-store";
+import { withFileMutex } from "@/lib/json-store";
 
 export const runtime = "nodejs";
+const ADDRESSES_FILE = path.join(process.cwd(), "data", "addresses.json");
 
 export async function DELETE(
   request: Request,
@@ -18,21 +21,26 @@ export async function DELETE(
     return NextResponse.json({ error: "Address ID is required." }, { status: 400 });
   }
 
-  // Ensure customer owns the address
-  const existing = getAddressById(addressId, session.uid);
-  if (!existing) {
+  const result = await withFileMutex(ADDRESSES_FILE, () => {
+    const existing = getAddressById(addressId, session.uid);
+    if (!existing) return { notFound: true as const };
+
+    const deleted = deleteCustomerAddress(addressId, session.uid);
+    if (!deleted) return { failed: true as const };
+
+    return { updatedAddresses: getCustomerAddresses(session.uid) };
+  });
+
+  if ("notFound" in result) {
     return NextResponse.json({ error: "Address not found or permission denied." }, { status: 404 });
   }
-
-  const deleted = deleteCustomerAddress(addressId, session.uid);
-  if (!deleted) {
+  if ("failed" in result) {
     return NextResponse.json({ error: "Failed to delete address." }, { status: 500 });
   }
 
-  const updatedAddresses = getCustomerAddresses(session.uid);
   return NextResponse.json({
     success: true,
     message: "Address deleted successfully.",
-    addresses: updatedAddresses,
+    addresses: result.updatedAddresses,
   });
 }

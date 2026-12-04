@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import path from "path";
 import { getAuthenticatedCustomerFromRequest } from "@/lib/session";
 import { 
   getCustomerAddresses, 
@@ -6,10 +7,12 @@ import {
   generateAddressId,
   getAddressById
 } from "@/lib/customer-store";
+import { withFileMutex } from "@/lib/json-store";
 import { CustomerAddress, AddressType } from "@/lib/customer-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+const ADDRESSES_FILE = path.join(process.cwd(), "data", "addresses.json");
 
 // GET all addresses for current customer
 export async function GET(request: Request) {
@@ -107,8 +110,18 @@ export async function POST(request: Request) {
       updatedAt: now,
     };
 
-    saveCustomerAddress(addressRecord);
-    const updatedList = getCustomerAddresses(session.uid);
+    const updatedList = await withFileMutex(ADDRESSES_FILE, () => {
+      if (addressId) {
+        const existing = getAddressById(addressId, session.uid);
+        if (!existing) return null;
+      }
+      saveCustomerAddress(addressRecord);
+      return getCustomerAddresses(session.uid);
+    });
+
+    if (!updatedList) {
+      return NextResponse.json({ error: "Address not found or unauthorized." }, { status: 404 });
+    }
 
     return NextResponse.json({
       success: true,

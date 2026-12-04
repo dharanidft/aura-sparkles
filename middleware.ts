@@ -10,6 +10,22 @@ const ALLOWED_ORIGINS = [
   "http://127.0.0.1:3000",
 ];
 
+// Constant-time string comparison in Edge Runtime via SHA-256 digests
+async function timingSafeEqualEdge(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [hashA, hashB] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ]);
+  const bytesA = new Uint8Array(hashA);
+  const bytesB = new Uint8Array(hashB);
+  let diff = bytesA.length ^ bytesB.length;
+  for (let i = 0; i < bytesA.length; i++) {
+    diff |= bytesA[i] ^ bytesB[i];
+  }
+  return diff === 0;
+}
+
 // Helper to verify HMAC signature in Edge Runtime using Web Crypto API
 async function verifyAdminEdgeToken(token: string, secretStr: string): Promise<boolean> {
   if (!token || typeof token !== "string") return false;
@@ -131,7 +147,7 @@ export async function middleware(request: NextRequest) {
   const adminHeader = request.headers.get("x-admin-passcode")?.trim();
 
   const isCookieValid = adminCookie ? await verifyAdminEdgeToken(adminCookie, secret) : false;
-  const isHeaderValid = adminHeader ? adminHeader === validPass : false;
+  const isHeaderValid = adminHeader ? await timingSafeEqualEdge(adminHeader, validPass) : false;
   const isAdminAuthenticated = isCookieValid || isHeaderValid;
 
   // Protect Admin Pages (/admin, /admin/whatsapp, etc. except /admin/login)

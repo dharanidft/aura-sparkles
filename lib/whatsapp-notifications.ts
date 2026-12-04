@@ -1,8 +1,8 @@
-import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { StoredOrder } from "./upi-types";
 import { formatINR } from "./shipping";
+import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 export type WhatsAppNotificationType =
   | "ORDER_PLACED"
@@ -34,24 +34,13 @@ const MESSAGES_FILE = path.join(DATA_DIR, "whatsapp-messages.json");
 const MAX_LOG_ENTRIES = 500;
 
 function ensureMessagesStorage() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(MESSAGES_FILE)) {
-    fs.writeFileSync(MESSAGES_FILE, JSON.stringify([]), "utf8");
-  }
+  ensureJsonFile(MESSAGES_FILE, []);
 }
 
 export function getAllWhatsAppMessages(): WhatsAppMessageRecord[] {
   ensureMessagesStorage();
-  try {
-    const raw = fs.readFileSync(MESSAGES_FILE, "utf8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (err) {
-    console.error("[Aura WhatsApp] Error reading messages log:", err);
-    return [];
-  }
+  const parsed = readJsonSafeSync<WhatsAppMessageRecord[]>(MESSAGES_FILE, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 export function logWhatsAppMessage(entry: Omit<WhatsAppMessageRecord, "id" | "timestamp">): WhatsAppMessageRecord {
@@ -66,7 +55,7 @@ export function logWhatsAppMessage(entry: Omit<WhatsAppMessageRecord, "id" | "ti
     if (logs.length > MAX_LOG_ENTRIES) {
       logs.splice(MAX_LOG_ENTRIES);
     }
-    fs.writeFileSync(MESSAGES_FILE, JSON.stringify(logs, null, 2), "utf8");
+    writeJsonAtomicSync(MESSAGES_FILE, logs);
   } catch (err) {
     console.error("[Aura WhatsApp] Error logging message:", err);
   }

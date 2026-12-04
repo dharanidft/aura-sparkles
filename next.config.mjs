@@ -2,9 +2,11 @@
 const nextConfig = {
   // Disable X-Powered-By: Next.js header to prevent framework fingerprinting
   poweredByHeader: false,
+  // Prevent build-time hangs from external Google Fonts network fetch in FontStylesheetGatheringPlugin
+  optimizeFonts: false,
   
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   eslint: {
     ignoreDuringBuilds: true,

@@ -162,3 +162,81 @@ export function submitProductReview(input: {
     };
   }
 }
+
+/**
+ * Fetches reviews from the shared server store, falling back to local persistence.
+ */
+export async function fetchServerReviews(productId?: string): Promise<{
+  reviews: Review[];
+  stats: { count: number; averageRating: number | null };
+}> {
+  try {
+    const url = productId
+      ? `/api/reviews?productId=${encodeURIComponent(productId)}`
+      : "/api/reviews";
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.reviews)) {
+        return {
+          reviews: data.reviews,
+          stats: data.stats || { count: data.reviews.length, averageRating: null },
+        };
+      }
+    }
+  } catch {}
+  const local = getStoredReviews(productId);
+  return {
+    reviews: local,
+    stats: productId
+      ? getProductReviewStats(productId)
+      : { count: local.length, averageRating: null },
+  };
+}
+
+/**
+ * Publishes a review to the server review store and notifies listeners.
+ */
+export async function submitServerProductReview(input: {
+  productId: string;
+  reviewerName: string;
+  rating: number;
+  title?: string;
+  comment: string;
+  orderId?: string;
+  images?: string[];
+}): Promise<{
+  success: boolean;
+  review?: Review;
+  reviews?: Review[];
+  stats?: { count: number; averageRating: number | null };
+  message: string;
+}> {
+  try {
+    const res = await fetch("/api/reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("aura_reviews_updated", { detail: { productId: input.productId } }));
+      }
+      return {
+        success: true,
+        review: data.review,
+        reviews: data.reviews,
+        stats: data.stats,
+        message: data.message,
+      };
+    }
+    return {
+      success: false,
+      message: data.error || "Unable to publish review. Please check your entries.",
+    };
+  } catch {
+    // Fallback to local storage if offline
+    return submitProductReview(input);
+  }
+}

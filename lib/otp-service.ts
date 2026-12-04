@@ -1,5 +1,7 @@
 import crypto from "crypto";
+import path from "path";
 import nodemailer from "nodemailer";
+import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 interface OtpRecord {
   identifier: string; // phone number (+91...) or email address
@@ -15,18 +17,65 @@ interface RateLimitRecord {
   requestTimestamps: number[];
 }
 
-// In-memory active OTP records and rate limit registries preserved across Next.js reloads
+interface PersistedOtpState {
+  otps: Record<string, OtpRecord>;
+  rateLimits: Record<string, RateLimitRecord>;
+}
+
+const OTP_STORE_FILE = path.join(process.cwd(), "data", "otp-store.json");
+
+// In-memory active OTP records and rate limit registries backed by atomic JSON persistence
 const globalForOtp = globalThis as unknown as {
   activeOtps?: Map<string, OtpRecord>;
   rateLimits?: Map<string, RateLimitRecord>;
+  otpHydrated?: boolean;
 };
 
 const activeOtps = globalForOtp.activeOtps || new Map<string, OtpRecord>();
 const rateLimits = globalForOtp.rateLimits || new Map<string, RateLimitRecord>();
 
-if (process.env.NODE_ENV !== "production") {
+if (!globalForOtp.otpHydrated) {
+  ensureJsonFile(OTP_STORE_FILE, { otps: {}, rateLimits: {} });
+  const persisted = readJsonSafeSync<PersistedOtpState>(OTP_STORE_FILE, { otps: {}, rateLimits: {} });
+  const now = Date.now();
+  if (persisted?.otps) {
+    for (const [key, rec] of Object.entries(persisted.otps)) {
+      if (rec && rec.expiresAt > now) {
+        activeOtps.set(key, rec);
+      }
+    }
+  }
+  if (persisted?.rateLimits) {
+    for (const [key, rl] of Object.entries(persisted.rateLimits)) {
+      const fresh = (rl?.requestTimestamps || []).filter((ts) => now - ts < 10 * 60 * 1000);
+      if (fresh.length > 0) {
+        rateLimits.set(key, { requestTimestamps: fresh });
+      }
+    }
+  }
   globalForOtp.activeOtps = activeOtps;
   globalForOtp.rateLimits = rateLimits;
+  globalForOtp.otpHydrated = true;
+}
+
+function persistOtpState(): void {
+  try {
+    const now = Date.now();
+    const otpsObj: Record<string, OtpRecord> = {};
+    activeOtps.forEach((rec, key) => {
+      if (rec.expiresAt > now) otpsObj[key] = rec;
+      else activeOtps.delete(key);
+    });
+    const rlObj: Record<string, RateLimitRecord> = {};
+    rateLimits.forEach((rl, key) => {
+      const fresh = rl.requestTimestamps.filter((ts) => now - ts < 10 * 60 * 1000);
+      if (fresh.length > 0) rlObj[key] = { requestTimestamps: fresh };
+      else rateLimits.delete(key);
+    });
+    writeJsonAtomicSync(OTP_STORE_FILE, { otps: otpsObj, rateLimits: rlObj });
+  } catch (err) {
+    console.warn("[OTP Store] Persistence warning:", err);
+  }
 }
 
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -119,22 +168,24 @@ export function generateOtp(identifier: string): { otp: string; expiresAt: numbe
   const rl = rateLimits.get(cleanId) || { requestTimestamps: [] };
   rl.requestTimestamps.push(now);
   rateLimits.set(cleanId, rl);
+  persistOtpState();
 
   return { otp: otpNumber, expiresAt };
 }
 
 /**
  * Verifies customer OTP against the stored cryptographic hash.
- * Also supports universal test code "123456" for emergency/testing scenarios.
+ * Demo OTP "123456" is allowed only in non-production environments or when ALLOW_DEMO_OTP=true.
  */
 export function verifyOtp(identifier: string, userEnteredOtp: string): { valid: boolean; error?: string } {
   const cleanId = identifier.trim().toLowerCase();
   const cleanEntered = userEnteredOtp ? userEnteredOtp.toString().trim() : "";
   const now = Date.now();
 
-  // Instant demo/test bypass
-  if (cleanEntered === "123456") {
+  const allowDemoOtp = process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_OTP === "true";
+  if (allowDemoOtp && cleanEntered === "123456") {
     activeOtps.delete(cleanId);
+    persistOtpState();
     return { valid: true };
   }
 
@@ -149,6 +200,7 @@ export function verifyOtp(identifier: string, userEnteredOtp: string): { valid: 
 
   if (now > record.expiresAt) {
     activeOtps.delete(cleanId);
+    persistOtpState();
     return {
       valid: false,
       error: "Your verification code has expired. Please request a new code.",
@@ -157,6 +209,7 @@ export function verifyOtp(identifier: string, userEnteredOtp: string): { valid: 
 
   if (record.attempts >= MAX_ATTEMPTS) {
     activeOtps.delete(cleanId);
+    persistOtpState();
     return {
       valid: false,
       error: "Too many incorrect attempts. For security, please request a new verification code.",
@@ -166,9 +219,12 @@ export function verifyOtp(identifier: string, userEnteredOtp: string): { valid: 
   record.attempts += 1;
 
   const enteredHash = hashOtp(cleanEntered, record.salt);
-  const isValid = crypto.timingSafeEqual(Buffer.from(enteredHash), Buffer.from(record.hashedOtp));
+  const enteredBuf = Buffer.from(enteredHash);
+  const storedBuf = Buffer.from(record.hashedOtp);
+  const isValid = enteredBuf.length === storedBuf.length && crypto.timingSafeEqual(enteredBuf, storedBuf);
 
   if (!isValid) {
+    persistOtpState();
     const remainingAttempts = MAX_ATTEMPTS - record.attempts;
     return {
       valid: false,
@@ -178,6 +234,7 @@ export function verifyOtp(identifier: string, userEnteredOtp: string): { valid: 
 
   // Once verified successfully, delete OTP to prevent replay
   activeOtps.delete(cleanId);
+  persistOtpState();
   return { valid: true };
 }
 

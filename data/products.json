@@ -44,7 +44,8 @@
       "/uploads/products/AURA_SPARKLES_Vanilla_Candle-1793540637959-91f2d7dd.png"
     ],
     "collection": "Tea-Light Collection",
-    "sizeVariant": "Pack of 10"
+    "sizeVariant": "Pack of 10",
+    "sku": "AURA-TL-VANILLA"
   },
   {
     "id": "tl-lemongrass",
@@ -92,7 +93,8 @@
       "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Tea-Light Collection",
-    "sizeVariant": "Pack of 10"
+    "sizeVariant": "Pack of 10",
+    "sku": "AURA-TL-LEMONGRASS"
   },
   {
     "id": "tl-vetiver",
@@ -140,7 +142,8 @@
       "https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Tea-Light Collection",
-    "sizeVariant": "Pack of 10"
+    "sizeVariant": "Pack of 10",
+    "sku": "AURA-TL-VETIVER"
   },
   {
     "id": "tl-lemon",
@@ -188,7 +191,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Tea-Light Collection",
-    "sizeVariant": "Pack of 10"
+    "sizeVariant": "Pack of 10",
+    "sku": "AURA-TL-LEMON"
   },
   {
     "id": "tl-sandalwood",
@@ -237,7 +241,8 @@
       "https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Tea-Light Collection",
-    "sizeVariant": "Pack of 10"
+    "sizeVariant": "Pack of 10",
+    "sku": "AURA-TL-SANDALWOOD"
   },
   {
     "id": "tl-rose",
@@ -285,7 +290,8 @@
       "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Tea-Light Collection",
-    "sizeVariant": "Pack of 10"
+    "sizeVariant": "Pack of 10",
+    "sku": "AURA-TL-ROSE"
   },
   {
     "id": "candle-bubble",
@@ -332,7 +338,8 @@
       "https://images.unsplash.com/photo-1596433809252-260c2745dfdd?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Decorative Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-CANDLE-BUBBLE"
   },
   {
     "id": "candle-terracotta-set-4",
@@ -382,7 +389,8 @@
       "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Decorative Collection",
-    "sizeVariant": "Set of 4"
+    "sizeVariant": "Set of 4",
+    "sku": "AURA-CANDLE-TERRACOTTA-SET-4"
   },
   {
     "id": "candle-metal-jar",
@@ -432,7 +440,8 @@
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Decorative Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-CANDLE-METAL-JAR"
   },
   {
     "id": "jar-80-sandalwood",
@@ -483,7 +492,8 @@
       "https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "80g"
+    "sizeVariant": "80g",
+    "sku": "AURA-JAR-80-SANDALWOOD"
   },
   {
     "id": "jar-80-vanilla",
@@ -533,7 +543,8 @@
       "https://images.unsplash.com/photo-1605651202774-7d573fd3f12d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "80g"
+    "sizeVariant": "80g",
+    "sku": "AURA-JAR-80-VANILLA"
   },
   {
     "id": "jar-80-lavender",
@@ -583,7 +594,8 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "80g"
+    "sizeVariant": "80g",
+    "sku": "AURA-JAR-80-LAVENDER"
   },
   {
     "id": "jar-80-vetiver",
@@ -633,7 +645,8 @@
       "https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "80g"
+    "sizeVariant": "80g",
+    "sku": "AURA-JAR-80-VETIVER"
   },
   {
     "id": "jar-80-chocolate",
@@ -683,7 +696,8 @@
       "https://images.unsplash.com/photo-1596433809252-260c2745dfdd?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "80g"
+    "sizeVariant": "80g",
+    "sku": "AURA-JAR-80-CHOCOLATE"
   },
   {
     "id": "jar-80-jasmine",
@@ -733,7 +747,8 @@
       "https://images.unsplash.com/photo-1605651202774-7d573fd3f12d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "80g"
+    "sizeVariant": "80g",
+    "sku": "AURA-JAR-80-JASMINE"
   },
   {
     "id": "jar-80-lemongrass",
@@ -783,7 +798,8 @@
       "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "80g"
+    "sizeVariant": "80g",
+    "sku": "AURA-JAR-80-LEMONGRASS"
   },
   {
     "id": "jar-100-sandalwood",
@@ -834,7 +850,8 @@
       "https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "100g"
+    "sizeVariant": "100g",
+    "sku": "AURA-JAR-100-SANDALWOOD"
   },
   {
     "id": "jar-100-vanilla",
@@ -884,7 +901,8 @@
       "https://images.unsplash.com/photo-1605651202774-7d573fd3f12d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "100g"
+    "sizeVariant": "100g",
+    "sku": "AURA-JAR-100-VANILLA"
   },
   {
     "id": "jar-100-lavender",
@@ -934,7 +952,8 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "100g"
+    "sizeVariant": "100g",
+    "sku": "AURA-JAR-100-LAVENDER"
   },
   {
     "id": "jar-100-jasmine",
@@ -984,7 +1003,8 @@
       "https://images.unsplash.com/photo-1605651202774-7d573fd3f12d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "100g"
+    "sizeVariant": "100g",
+    "sku": "AURA-JAR-100-JASMINE"
   },
   {
     "id": "jar-100-lemongrass",
@@ -1034,7 +1054,8 @@
       "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "100g"
+    "sizeVariant": "100g",
+    "sku": "AURA-JAR-100-LEMONGRASS"
   },
   {
     "id": "jar-200-sandalwood",
@@ -1085,7 +1106,8 @@
       "https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "200g"
+    "sizeVariant": "200g",
+    "sku": "AURA-JAR-200-SANDALWOOD"
   },
   {
     "id": "jar-200-vanilla",
@@ -1135,7 +1157,8 @@
       "https://images.unsplash.com/photo-1605651202774-7d573fd3f12d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "200g"
+    "sizeVariant": "200g",
+    "sku": "AURA-JAR-200-VANILLA"
   },
   {
     "id": "jar-200-jasmine",
@@ -1185,7 +1208,8 @@
       "https://images.unsplash.com/photo-1605651202774-7d573fd3f12d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Signature Fragrance Collection",
-    "sizeVariant": "200g"
+    "sizeVariant": "200g",
+    "sku": "AURA-JAR-200-JASMINE"
   },
   {
     "id": "combo-tl-duo",
@@ -1230,7 +1254,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "Any 2 tea-light packs (10 candles each)"
+    "comboContents": "Any 2 tea-light packs (10 candles each)",
+    "sku": "AURA-COMBO-TL-DUO"
   },
   {
     "id": "combo-tl-triple",
@@ -1275,7 +1300,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "Any 3 tea-light packs (10 candles each)"
+    "comboContents": "Any 3 tea-light packs (10 candles each)",
+    "sku": "AURA-COMBO-TL-TRIPLE"
   },
   {
     "id": "combo-tl-four",
@@ -1320,7 +1346,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "All 4 tea-light packs (40 candles total)"
+    "comboContents": "All 4 tea-light packs (40 candles total)",
+    "sku": "AURA-COMBO-TL-FOUR"
   },
   {
     "id": "combo-earth-aroma",
@@ -1370,7 +1397,8 @@
       "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 terracotta set + 1 tea-light pack"
+    "comboContents": "1 terracotta set + 1 tea-light pack",
+    "sku": "AURA-COMBO-EARTH-AROMA"
   },
   {
     "id": "combo-everyday-glow",
@@ -1419,7 +1447,8 @@
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 metal jar + 1 tea-light pack"
+    "comboContents": "1 metal jar + 1 tea-light pack",
+    "sku": "AURA-COMBO-EVERYDAY-GLOW"
   },
   {
     "id": "combo-signature-starter",
@@ -1466,7 +1495,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 × 80 g jar + 1 tea-light pack"
+    "comboContents": "1 × 80 g jar + 1 tea-light pack",
+    "sku": "AURA-COMBO-SIGNATURE-STARTER"
   },
   {
     "id": "combo-double-delight",
@@ -1513,7 +1543,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "2 × 80 g jars"
+    "comboContents": "2 × 80 g jars",
+    "sku": "AURA-COMBO-DOUBLE-DELIGHT"
   },
   {
     "id": "combo-scent-pair",
@@ -1560,7 +1591,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 × 80 g + 1 × 100 g jar"
+    "comboContents": "1 × 80 g + 1 × 100 g jar",
+    "sku": "AURA-COMBO-SCENT-PAIR"
   },
   {
     "id": "combo-double-luxe",
@@ -1607,7 +1639,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "2 × 100 g jars"
+    "comboContents": "2 × 100 g jars",
+    "sku": "AURA-COMBO-DOUBLE-LUXE"
   },
   {
     "id": "combo-premium-pair",
@@ -1654,7 +1687,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 × 200 g + 1 × 80 g jar"
+    "comboContents": "1 × 200 g + 1 × 80 g jar",
+    "sku": "AURA-COMBO-PREMIUM-PAIR"
   },
   {
     "id": "combo-complete-trio",
@@ -1701,7 +1735,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "80 g + 100 g + 200 g jars"
+    "comboContents": "80 g + 100 g + 200 g jars",
+    "sku": "AURA-COMBO-COMPLETE-TRIO"
   },
   {
     "id": "combo-mini-aroma-duo",
@@ -1748,7 +1783,8 @@
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "2 small metal candles"
+    "comboContents": "2 small metal candles",
+    "sku": "AURA-COMBO-MINI-AROMA-DUO"
   },
   {
     "id": "combo-decorative-pair",
@@ -1798,7 +1834,8 @@
       "https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 terracotta set + 2 metal candles"
+    "comboContents": "1 terracotta set + 2 metal candles",
+    "sku": "AURA-COMBO-DECORATIVE-PAIR"
   },
   {
     "id": "combo-tealight-metal",
@@ -1845,7 +1882,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "2 tea-light packs + 1 metal candle"
+    "comboContents": "2 tea-light packs + 1 metal candle",
+    "sku": "AURA-COMBO-TEALIGHT-METAL"
   },
   {
     "id": "combo-jar-glow",
@@ -1892,7 +1930,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 × 100 g jar + 1 tea-light pack"
+    "comboContents": "1 × 100 g jar + 1 tea-light pack",
+    "sku": "AURA-COMBO-JAR-GLOW"
   },
   {
     "id": "combo-triple-80",
@@ -1939,7 +1978,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "3 × 80 g jars"
+    "comboContents": "3 × 80 g jars",
+    "sku": "AURA-COMBO-TRIPLE-80"
   },
   {
     "id": "combo-triple-100",
@@ -1986,7 +2026,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "3 × 100 g jars"
+    "comboContents": "3 × 100 g jars",
+    "sku": "AURA-COMBO-TRIPLE-100"
   },
   {
     "id": "combo-premium-duo",
@@ -2033,7 +2074,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 × 200 g + 1 × 100 g jar"
+    "comboContents": "1 × 200 g + 1 × 100 g jar",
+    "sku": "AURA-COMBO-PREMIUM-DUO"
   },
   {
     "id": "combo-complete-fragrance-set",
@@ -2076,7 +2118,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Gifting Collection",
-    "comboContents": "6 × 80 g jars, one of each fragrance"
+    "comboContents": "6 × 80 g jars, one of each fragrance",
+    "sku": "AURA-COMBO-COMPLETE-FRAGRANCE-SET"
   },
   {
     "id": "bundle-fragrance-duo",
@@ -2122,7 +2165,8 @@
       "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Combo Offers",
-    "comboContents": "1 × 100g Soy Candle + 1 × Botanical Wax Sachet"
+    "comboContents": "1 × 100g Soy Candle + 1 × Botanical Wax Sachet",
+    "sku": "AURA-BUNDLE-FRAGRANCE-DUO"
   },
   {
     "id": "bundle-signature-trio",
@@ -2175,7 +2219,8 @@
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Gifting Collection",
-    "comboContents": "3 × 100g Jars: Sandalwood, Lavender, Vanilla"
+    "comboContents": "3 × 100g Jars: Sandalwood, Lavender, Vanilla",
+    "sku": "AURA-BUNDLE-SIGNATURE-TRIO"
   },
   {
     "id": "bundle-candle-decor-gift",
@@ -2222,7 +2267,8 @@
       "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Gifting Collection",
-    "comboContents": "1 × 200g Grand Candle + 1 × Fluted Ceramic Tray"
+    "comboContents": "1 × 200g Grand Candle + 1 × Fluted Ceramic Tray",
+    "sku": "AURA-BUNDLE-CANDLE-DECOR-GIFT"
   },
   {
     "id": "bundle-corporate-gifting-box",
@@ -2270,7 +2316,8 @@
       "https://images.unsplash.com/photo-1572726729207-a78d6feb18d7?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "The Gifting Collection",
-    "comboContents": "2 × 100g Candles + 1 × Sachet + Custom Packaging"
+    "comboContents": "2 × 100g Candles + 1 × Sachet + Custom Packaging",
+    "sku": "AURA-BUNDLE-CORPORATE-GIFTING-BOX"
   },
   {
     "id": "sachet-coffee",
@@ -2317,12 +2364,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-SACHET-COFFEE"
   },
   {
     "id": "sachet-rose",
@@ -2369,12 +2413,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-SACHET-ROSE"
   },
   {
     "id": "sachet-sandalwood",
@@ -2421,12 +2462,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-SACHET-SANDALWOOD"
   },
   {
     "id": "sachet-vanilla",
@@ -2473,12 +2511,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-SACHET-VANILLA"
   },
   {
     "id": "sachet-lemongrass",
@@ -2525,12 +2560,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-SACHET-LEMONGRASS"
   },
   {
     "id": "sachet-citrus",
@@ -2577,12 +2609,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-SACHET-CITRUS"
   },
   {
     "id": "combo-sachet-duo",
@@ -2626,12 +2655,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "comboContents": "Any 2 hanging wax sachets"
+    "comboContents": "Any 2 hanging wax sachets",
+    "sku": "AURA-COMBO-SACHET-DUO"
   },
   {
     "id": "combo-sachet-trio",
@@ -2675,12 +2701,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "comboContents": "Any 3 hanging wax sachets"
+    "comboContents": "Any 3 hanging wax sachets",
+    "sku": "AURA-COMBO-SACHET-TRIO"
   },
   {
     "id": "combo-sachet-complete",
@@ -2724,12 +2747,9 @@
       "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
       "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
     ],
-    "images": [
-      "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1000&q=80",
-      "https://images.unsplash.com/photo-1595425970377-c9703cf48b6d?auto=format&fit=crop&w=1000&q=80"
-    ],
     "collection": "Wax Sachets Collection",
-    "comboContents": "All 6 fragrances: Coffee, Rose, Mysore Sandal, Vanilla, Lemongrass, Citrus"
+    "comboContents": "All 6 fragrances: Coffee, Rose, Mysore Sandal, Vanilla, Lemongrass, Citrus",
+    "sku": "AURA-COMBO-SACHET-COMPLETE"
   },
   {
     "id": "decor-flower-pot",
@@ -2773,7 +2793,8 @@
       "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Casting Decor Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-DECOR-FLOWER-POT"
   },
   {
     "id": "decor-tea-tray",
@@ -2817,7 +2838,8 @@
       "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Casting Decor Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-DECOR-TEA-TRAY"
   },
   {
     "id": "decor-leaf-tray",
@@ -2861,7 +2883,8 @@
       "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Casting Decor Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-DECOR-LEAF-TRAY"
   },
   {
     "id": "decor-pearl-tray",
@@ -2905,7 +2928,8 @@
       "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Casting Decor Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-DECOR-PEARL-TRAY"
   },
   {
     "id": "decor-candle-holder",
@@ -2949,7 +2973,8 @@
       "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Casting Decor Collection",
-    "sizeVariant": "Single Piece"
+    "sizeVariant": "Single Piece",
+    "sku": "AURA-DECOR-CANDLE-HOLDER"
   },
   {
     "id": "combo-decor-duo",
@@ -2993,7 +3018,8 @@
       "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Casting Decor Collection",
-    "comboContents": "Any 2 ceramic pieces"
+    "comboContents": "Any 2 ceramic pieces",
+    "sku": "AURA-COMBO-DECOR-DUO"
   },
   {
     "id": "combo-decor-complete",
@@ -3037,7 +3063,8 @@
       "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Casting Decor Collection",
-    "comboContents": "All 5 ceramic pieces: Flower Pot, Tea Tray, Leaf Tray, Pearl Tray, Candle Holder"
+    "comboContents": "All 5 ceramic pieces: Flower Pot, Tea Tray, Leaf Tray, Pearl Tray, Candle Holder",
+    "sku": "AURA-COMBO-DECOR-COMPLETE"
   },
   {
     "id": "pop-art-astronaut",
@@ -3081,7 +3108,8 @@
       "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Pop Art Collection",
-    "sizeVariant": "Complete Kit"
+    "sizeVariant": "Complete Kit",
+    "sku": "AURA-POP-ART-ASTRONAUT"
   },
   {
     "id": "pop-art-marine",
@@ -3125,7 +3153,8 @@
       "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Pop Art Collection",
-    "sizeVariant": "Complete Kit"
+    "sizeVariant": "Complete Kit",
+    "sku": "AURA-POP-ART-MARINE"
   },
   {
     "id": "pop-art-animals",
@@ -3169,7 +3198,8 @@
       "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Pop Art Collection",
-    "sizeVariant": "Complete Kit"
+    "sizeVariant": "Complete Kit",
+    "sku": "AURA-POP-ART-ANIMALS"
   },
   {
     "id": "pop-art-alphabets",
@@ -3213,7 +3243,8 @@
       "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Pop Art Collection",
-    "sizeVariant": "Complete Kit"
+    "sizeVariant": "Complete Kit",
+    "sku": "AURA-POP-ART-ALPHABETS"
   },
   {
     "id": "combo-popart-2",
@@ -3257,7 +3288,8 @@
       "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Pop Art Collection",
-    "comboContents": "Choose any 2 themes (Astronaut, Marine, Animals, Alphabets)"
+    "comboContents": "Choose any 2 themes (Astronaut, Marine, Animals, Alphabets)",
+    "sku": "AURA-COMBO-POPART-2"
   },
   {
     "id": "combo-popart-3",
@@ -3301,7 +3333,8 @@
       "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Pop Art Collection",
-    "comboContents": "Choose any 3 themes (Astronaut, Marine, Animals, Alphabets)"
+    "comboContents": "Choose any 3 themes (Astronaut, Marine, Animals, Alphabets)",
+    "sku": "AURA-COMBO-POPART-3"
   },
   {
     "id": "combo-popart-complete",
@@ -3345,7 +3378,8 @@
       "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80"
     ],
     "collection": "Pop Art Collection",
-    "comboContents": "All 4 themes: Astronaut, Marine, Animals, Alphabets"
+    "comboContents": "All 4 themes: Astronaut, Marine, Animals, Alphabets",
+    "sku": "AURA-COMBO-POPART-COMPLETE"
   },
   {
     "id": "candle-iced-coffee-latte-200ml",

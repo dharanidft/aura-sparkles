@@ -33,7 +33,7 @@ export async function GET(request: Request) {
       errorCorrectionLevel: "M",
     });
 
-    return new Response(buffer, {
+    return new Response(new Uint8Array(buffer), {
       status: 200,
       headers: {
         "Content-Type": "image/png",

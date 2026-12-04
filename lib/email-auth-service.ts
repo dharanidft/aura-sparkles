@@ -1,5 +1,7 @@
 import crypto from "crypto";
+import path from "path";
 import nodemailer from "nodemailer";
+import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 interface EmailLinkRecord {
   email: string;
@@ -13,18 +15,65 @@ interface RateLimitRecord {
   requestTimestamps: number[];
 }
 
-// In-memory records preserved across Next.js reloads
+interface PersistedEmailState {
+  links: Record<string, EmailLinkRecord>;
+  rateLimits: Record<string, RateLimitRecord>;
+}
+
+const EMAIL_LINKS_FILE = path.join(process.cwd(), "data", "email-links.json");
+
+// In-memory records backed by atomic JSON store
 const globalForEmail = globalThis as unknown as {
   activeEmailLinks?: Map<string, EmailLinkRecord>;
   emailRateLimits?: Map<string, RateLimitRecord>;
+  emailHydrated?: boolean;
 };
 
 const activeEmailLinks = globalForEmail.activeEmailLinks || new Map<string, EmailLinkRecord>();
 const emailRateLimits = globalForEmail.emailRateLimits || new Map<string, RateLimitRecord>();
 
-if (process.env.NODE_ENV !== "production") {
+if (!globalForEmail.emailHydrated) {
+  ensureJsonFile(EMAIL_LINKS_FILE, { links: {}, rateLimits: {} });
+  const persisted = readJsonSafeSync<PersistedEmailState>(EMAIL_LINKS_FILE, { links: {}, rateLimits: {} });
+  const now = Date.now();
+  if (persisted?.links) {
+    for (const [k, rec] of Object.entries(persisted.links)) {
+      if (rec && !rec.used && rec.expiresAt > now) {
+        activeEmailLinks.set(k, rec);
+      }
+    }
+  }
+  if (persisted?.rateLimits) {
+    for (const [k, rl] of Object.entries(persisted.rateLimits)) {
+      const fresh = (rl?.requestTimestamps || []).filter((ts) => now - ts < 15 * 60 * 1000);
+      if (fresh.length > 0) {
+        emailRateLimits.set(k, { requestTimestamps: fresh });
+      }
+    }
+  }
   globalForEmail.activeEmailLinks = activeEmailLinks;
   globalForEmail.emailRateLimits = emailRateLimits;
+  globalForEmail.emailHydrated = true;
+}
+
+function persistEmailState(): void {
+  try {
+    const now = Date.now();
+    const links: Record<string, EmailLinkRecord> = {};
+    activeEmailLinks.forEach((rec, key) => {
+      if (!rec.used && rec.expiresAt > now) links[key] = rec;
+      else activeEmailLinks.delete(key);
+    });
+    const rlObj: Record<string, RateLimitRecord> = {};
+    emailRateLimits.forEach((rl, key) => {
+      const fresh = rl.requestTimestamps.filter((ts) => now - ts < 15 * 60 * 1000);
+      if (fresh.length > 0) rlObj[key] = { requestTimestamps: fresh };
+      else emailRateLimits.delete(key);
+    });
+    writeJsonAtomicSync(EMAIL_LINKS_FILE, { links, rateLimits: rlObj });
+  } catch (err) {
+    console.warn("[Email Link Store] Persistence warning:", err);
+  }
 }
 
 const LINK_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
@@ -97,6 +146,7 @@ export function generateEmailSignInToken(email: string): { rawToken: string; exp
   const rl = emailRateLimits.get(cleanEmail) || { requestTimestamps: [] };
   rl.requestTimestamps.push(now);
   emailRateLimits.set(cleanEmail, rl);
+  persistEmailState();
 
   return { rawToken, expiresAt };
 }
@@ -122,17 +172,21 @@ export function verifyEmailSignInToken(email: string, rawToken: string): { valid
 
   if (Date.now() > record.expiresAt) {
     activeEmailLinks.delete(cleanEmail);
+    persistEmailState();
     return { valid: false, error: "This sign-in link has expired. Links remain valid for 15 minutes." };
   }
 
   const expectedHash = crypto.createHmac("sha256", getEmailSecret()).update(rawToken).digest("hex");
-  if (!crypto.timingSafeEqual(Buffer.from(record.tokenHash), Buffer.from(expectedHash))) {
+  const recBuf = Buffer.from(record.tokenHash);
+  const expBuf = Buffer.from(expectedHash);
+  if (recBuf.length !== expBuf.length || !crypto.timingSafeEqual(recBuf, expBuf)) {
     return { valid: false, error: "Invalid sign-in link. Please request a fresh link." };
   }
 
   // Mark token as consumed
   record.used = true;
   activeEmailLinks.delete(cleanEmail);
+  persistEmailState();
 
   return { valid: true };
 }

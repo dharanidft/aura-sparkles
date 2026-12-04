@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import React, { useEffect, useState, Suspense } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import confetti from "canvas-confetti";
@@ -14,17 +14,31 @@ import {
   Printer, 
   ArrowRight, 
   Sparkles,
-  Phone
+  Phone,
+  Gift,
+  Copy,
+  Check
 } from "lucide-react";
 import { getOrderById } from "@/lib/orders";
 import { Order } from "@/lib/types";
 import { formatINR } from "@/lib/shipping";
 import { trackPurchase } from "@/lib/analytics";
 
-export default function OrderSuccessPage() {
+function OrderSuccessContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const orderId = params.orderId as string;
+  const accessKey = searchParams.get("key") || "";
   const [order, setOrder] = useState<Order | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const handleCopyReferral = () => {
+    try {
+      navigator.clipboard.writeText("SPARKLE10");
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {}
+  };
 
   useEffect(() => {
     // Fire celebratory confetti on mount
@@ -44,7 +58,45 @@ export default function OrderSuccessPage() {
       setOrder(found);
       trackPurchase(found);
     }
-  }, [orderId]);
+
+    // Also hydrate authoritative state from server API
+    const url = `/api/orders/${encodeURIComponent(orderId)}${accessKey ? `?key=${encodeURIComponent(accessKey)}` : ""}`;
+    fetch(url, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && data.order) {
+          const srv = data.order;
+          const mapped: Order = {
+            id: srv.orderId,
+            createdAt: srv.createdAt,
+            items: Array.isArray(srv.items) ? srv.items : [],
+            subtotal: Math.round((srv.subtotalPaise || 0) / 100),
+            discount: Math.round((srv.discountPaise || 0) / 100),
+            shippingFee: Math.round((srv.shippingPaise || 0) / 100),
+            total: srv.totalRupees ?? Math.round((srv.totalPaise || 0) / 100),
+            shippingAddress: srv.shippingAddress || {
+              fullName: srv.customerName,
+              email: srv.customerEmail || "",
+              phone: srv.customerPhone || "",
+              addressLine1: "",
+              city: "",
+              state: "",
+              pincode: "",
+            },
+            paymentMethod: srv.paymentMethod || "UPI",
+            paymentStatus: srv.paymentStatus === "PAID" || srv.paymentStatus === "CONFIRMED" ? "Paid" : srv.paymentMethod === "COD" ? "COD" : "Pending",
+            orderStatus: srv.orderStatus || "Confirmed",
+            trackingNumber: srv.shipment?.awbNumber,
+            estimatedDeliveryDate: srv.shipment?.estimatedDeliveryDate,
+          };
+          setOrder(mapped);
+          if (!found) {
+            trackPurchase(mapped);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [orderId, accessKey]);
 
   const handlePrint = () => {
     window.print();
@@ -254,6 +306,44 @@ export default function OrderSuccessPage() {
           </div>
         )}
 
+        {/* VIP Referral & Reorder Loop Card */}
+        <div className="bg-[#FAF7F2] p-6 sm:p-8 rounded-2xl border border-[#EAE0D5] mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-start space-x-3.5 text-left">
+            <div className="w-11 h-11 rounded-full bg-white border border-[#B69A62]/40 flex items-center justify-center flex-shrink-0 text-[#B69A62]">
+              <Gift className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-luxury text-[#B69A62] font-semibold">
+                Share the Warmth · 10% Off
+              </p>
+              <h3 className="font-serif text-lg text-[#452638]">
+                Gift a Friend 10% Off with Code SPARKLE10
+              </h3>
+              <p className="text-xs text-[#766E65] mt-0.5">
+                Valid for your next refill or to share with friends discovering Aura Sparkles.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2.5 flex-shrink-0">
+            <button
+              type="button"
+              onClick={handleCopyReferral}
+              className="px-4 py-2.5 bg-white border border-[#452638] text-[#452638] hover:bg-[#452638] hover:text-white rounded-full text-xs font-semibold uppercase tracking-wider flex items-center space-x-1.5 transition-colors"
+            >
+              {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedCode ? "Copied!" : "Copy SPARKLE10"}</span>
+            </button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent("I just ordered handcrafted soy candles from Aura Sparkles! Use code SPARKLE10 for 10% off at https://www.aurasparkles.com/shop")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full text-xs font-semibold uppercase tracking-wider transition-colors"
+            >
+              Share on WhatsApp
+            </a>
+          </div>
+        </div>
+
         {/* Action Buttons */}
         <div className="text-center space-y-3">
           <Link
@@ -276,5 +366,19 @@ export default function OrderSuccessPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function OrderSuccessPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-20 text-center bg-white min-h-screen flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-[#452638] border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <OrderSuccessContent />
+    </Suspense>
   );
 }

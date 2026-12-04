@@ -21,8 +21,9 @@ import { formatINR } from "@/lib/shipping";
 
 export default function TrackOrderPage() {
   const [query, setQuery] = useState("");
-  const [matchedOrder, setMatchedOrder] = useState<Order | null>(null);
+  const [matchedOrder, setMatchedOrder] = useState<(Order & { courierName?: string; trackingUrl?: string; accessKey?: string }) | null>(null);
   const [searched, setSearched] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
 
   useEffect(() => {
@@ -31,32 +32,49 @@ export default function TrackOrderPage() {
     setRecentOrders(orders);
   }, []);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = query.trim();
     if (!clean) return;
 
     setSearched(true);
-    // 1. Direct order ID match
+    setIsSearching(true);
+
+    // 1. Try authoritative server-side lookup first
+    try {
+      const res = await fetch(`/api/orders/track?q=${encodeURIComponent(clean)}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && data.order) {
+          setMatchedOrder(data.order);
+          setIsSearching(false);
+          return;
+        }
+      }
+    } catch {}
+
+    // 2. Fallback to device localStorage lookup
     const byId = getOrderById(clean);
     if (byId) {
       setMatchedOrder(byId);
+      setIsSearching(false);
       return;
     }
 
-    // 2. Lookup by phone number in stored orders
-    const cleanPhone = clean.replace(/\D/g, "");
+    const cleanPhone = clean.replace(/\D/g, "").slice(-10);
     if (cleanPhone.length >= 10) {
       const byPhone = recentOrders.find(
-        (o) => o.shippingAddress.phone.replace(/\D/g, "") === cleanPhone
+        (o) => o.shippingAddress.phone.replace(/\D/g, "").slice(-10) === cleanPhone
       );
       if (byPhone) {
         setMatchedOrder(byPhone);
+        setIsSearching(false);
         return;
       }
     }
 
     setMatchedOrder(null);
+    setIsSearching(false);
   };
 
   return (
@@ -93,9 +111,10 @@ export default function TrackOrderPage() {
             </div>
             <button
               type="submit"
-              className="px-8 py-3 bg-[#452638] hover:bg-[#5D354D] text-white text-xs font-semibold uppercase tracking-luxury rounded-xl transition-colors shadow-sm"
+              disabled={isSearching}
+              className="px-8 py-3 bg-[#452638] hover:bg-[#5D354D] text-white text-xs font-semibold uppercase tracking-luxury rounded-xl transition-colors shadow-sm disabled:opacity-60"
             >
-              Track Order
+              {isSearching ? "Tracking..." : "Track Order"}
             </button>
           </form>
 
@@ -103,10 +122,10 @@ export default function TrackOrderPage() {
             <div className="mt-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
               <div className="flex items-center space-x-2 font-semibold">
                 <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0" />
-                <span>No matching order found in this browser's recent purchases.</span>
+                <span>No matching order found for that Order ID or mobile number.</span>
               </div>
               <p className="text-[11px] text-amber-800 leading-relaxed">
-                If you placed this order from a different device or private browser window, please verify the exact Order ID printed in your order confirmation, or contact our customer team directly on WhatsApp (+91 98400 22902) with your details.
+                Please double-check your Aura Order ID (e.g. AURA-2026-000001) printed in your confirmation, sign in to your account, or contact our customer team on WhatsApp (+91 98400 22902) for assistance.
               </p>
             </div>
           )}
@@ -132,7 +151,7 @@ export default function TrackOrderPage() {
                 </p>
               </div>
               <Link
-                href={`/order-success/${matchedOrder.id}`}
+                href={`/order-success/${matchedOrder.id}${matchedOrder.accessKey ? `?key=${encodeURIComponent(matchedOrder.accessKey)}` : ""}`}
                 className="inline-flex items-center text-xs font-semibold text-[#452638] hover:text-[#B69A62] underline"
               >
                 View Full Invoice &amp; Details
@@ -221,7 +240,7 @@ export default function TrackOrderPage() {
                 <p className="font-semibold text-[#452638] uppercase tracking-wider text-[11px] mb-1">
                   Courier Tracking
                 </p>
-                <p>Partner: <strong className="text-[#452638]">BlueDart Express / Delhivery</strong></p>
+                <p>Partner: <strong className="text-[#452638]">{matchedOrder.courierName || "BlueDart Express / Delhivery"}</strong></p>
                 <p>Tracking AWB: <strong className="text-[#452638] font-mono">{matchedOrder.trackingNumber || `EXP-${matchedOrder.id}`}</strong></p>
                 <p>
                   Estimated Delivery: <strong className="text-emerald-700">{matchedOrder.estimatedDeliveryDate || "3-4 Business Days"}</strong>

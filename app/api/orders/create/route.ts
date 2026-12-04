@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
-import { INITIAL_PRODUCTS, AVAILABLE_COUPONS } from "@/lib/products-data";
+import path from "path";
+import crypto from "crypto";
+import { AVAILABLE_COUPONS } from "@/lib/products-data";
+import { getAuthoritativeProducts, decrementProductInventory } from "@/lib/product-store";
 import { calculateOrderTotals } from "@/lib/shipping";
 import { generateAuraOrderId, generateAccessKey, saveStoredOrder } from "@/lib/order-store";
+import { withFileMutex } from "@/lib/json-store";
 import { StoredOrder } from "@/lib/upi-types";
 import { ShippingAddress } from "@/lib/types";
 import { sanitizeText, sanitizeEmail, sanitizePhone } from "@/lib/sanitize";
@@ -11,6 +15,7 @@ import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications"
 import { getUpiGatewayConfig, createUpiGatewayOrder } from "@/lib/upi-gateway";
 
 export const runtime = "nodejs";
+const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -22,7 +27,8 @@ export async function POST(request: Request) {
   try {
     const session = getAuthenticatedCustomerFromRequest(request);
     const body = await request.json().catch(() => ({}));
-    const { items, couponCode, shippingAddress } = body;
+    const { items, couponCode, shippingAddress, paymentMethod: rawPaymentMethod } = body;
+    const paymentMethod: "UPI" | "COD" = rawPaymentMethod === "COD" ? "COD" : "UPI";
 
     // Security: NEVER trust frontend UID. Only use verified session UID.
     const authenticatedUid = session?.uid || undefined;
@@ -36,25 +42,36 @@ export async function POST(request: Request) {
     }
 
     // 1. Server-side validation of cart items & price calculation against authoritative catalogue
+    const authoritativeProducts = getAuthoritativeProducts();
     let subtotalPaise = 0;
-    const validatedItems = [];
+    const validatedItems: any[] = [];
+    const inventoryLines: Array<{ productId: string; quantity: number }> = [];
 
     for (const item of items) {
-      const product = INITIAL_PRODUCTS.find((p) => p.id === item.product?.id);
+      const productId = item?.product?.id || item?.productId;
+      const product = authoritativeProducts.find((p) => p.id === productId);
       if (!product) {
         return NextResponse.json(
           { error: `Product not found in official catalogue: ${item.product?.name || "Unknown item"}` },
           { status: 400 }
         );
       }
-      if (!product.inStock || product.stockCount < item.quantity) {
+      const qty = Math.floor(Number(item.quantity));
+      if (!Number.isFinite(qty) || qty < 1 || qty > 100) {
+        return NextResponse.json(
+          { error: `Invalid quantity for ${product.name}.` },
+          { status: 400 }
+        );
+      }
+      if (!product.inStock || product.stockCount < qty) {
         return NextResponse.json(
           { error: `Insufficient inventory for ${product.name}. Available: ${product.stockCount}` },
           { status: 400 }
         );
       }
       const itemPricePaise = Math.round(product.price * 100);
-      subtotalPaise += itemPricePaise * item.quantity;
+      subtotalPaise += itemPricePaise * qty;
+      inventoryLines.push({ productId: product.id, quantity: qty });
 
       validatedItems.push({
         product: {
@@ -62,7 +79,7 @@ export async function POST(request: Request) {
           // Guarantee authoritative price from server
           price: product.price,
         },
-        quantity: item.quantity,
+        quantity: qty,
         selectedVariant: item.selectedVariant || product.sizeVariant,
       });
     }
@@ -72,7 +89,7 @@ export async function POST(request: Request) {
     const subtotalRupees = Math.round(subtotalPaise / 100);
 
     if (couponCode) {
-      const coupon = AVAILABLE_COUPONS.find((c) => c.code === couponCode.toUpperCase());
+      const coupon = AVAILABLE_COUPONS.find((c) => c.code === String(couponCode).toUpperCase());
       if (coupon && subtotalRupees >= coupon.minOrderValue) {
         if (coupon.type === "percentage") {
           discountPaise = Math.round((subtotalPaise * coupon.value) / 100);
@@ -89,8 +106,7 @@ export async function POST(request: Request) {
     const shippingPaise = orderTotals.shippingFee * 100;
     const totalPaise = orderTotals.finalTotal * 100;
 
-    // 4. Generate unique sequential Order ID (e.g. AURA-2026-000125) and secret accessKey
-    const orderId = generateAuraOrderId();
+    // 4. Sanitize shipping address snapshot
     const accessKey = generateAccessKey();
     const now = new Date().toISOString();
 
@@ -106,14 +122,66 @@ export async function POST(request: Request) {
       pincode: (shippingAddress.pincode || "").replace(/\D/g, "").slice(0, 6),
     };
 
-    // 5. Attempt dynamic order creation via Self-Hosted UPI Gateway (upi-gateway-main)
+    // 5. Atomically validate & decrement stock and assign sequential Order ID
+    const orderCreationResult = await withFileMutex(ORDERS_FILE, async () => {
+      const stockRes = decrementProductInventory(inventoryLines);
+      if (!stockRes.success) {
+        return { error: stockRes.error || "Insufficient inventory", status: 400 as const };
+      }
+
+      const orderId = generateAuraOrderId();
+      const orderStatus = paymentMethod === "COD" ? "CONFIRMED" : "PENDING_PAYMENT";
+
+      const storedOrder: StoredOrder = {
+        orderId,
+        customerUid: authenticatedUid,
+        customerDetails: addressSnapshot,
+        deliveryAddressSnapshot: addressSnapshot,
+        items: validatedItems,
+        subtotalPaise,
+        shippingPaise,
+        discountPaise,
+        totalPaise,
+        currency: "INR",
+        paymentMethod,
+        paymentStatus: "PENDING_PAYMENT",
+        orderStatus,
+        source: "WEBSITE",
+        createdAt: now,
+        updatedAt: now,
+        accessKey,
+        auditTrail: [
+          {
+            id: `AUDIT-${crypto.randomBytes(4).toString("hex")}`,
+            timestamp: now,
+            action: "ORDER_CREATED",
+            changedByRole: "CUSTOMER",
+            author: addressSnapshot.fullName || authenticatedUid || "Customer",
+            newStatus: `${orderStatus} / PENDING_PAYMENT`,
+            notes: `Order placed via checkout (${paymentMethod})`,
+          },
+        ],
+      };
+
+      saveStoredOrder(storedOrder);
+      return { storedOrder };
+    });
+
+    if ("error" in orderCreationResult) {
+      return NextResponse.json({ error: orderCreationResult.error }, { status: orderCreationResult.status });
+    }
+
+    const storedOrder = orderCreationResult.storedOrder;
+    const orderId = storedOrder.orderId;
+
+    // 6. For UPI orders, attempt dynamic order creation via Self-Hosted UPI Gateway
     const gatewayConfig = getUpiGatewayConfig();
     let gatewayOrderId: string | undefined;
     let gatewayPaymentUrl: string | undefined;
     let gatewayUpiIntent: string | undefined;
     let gatewayExpiresAt: string | undefined;
 
-    if (gatewayConfig.enabled && gatewayConfig.isConfigured) {
+    if (paymentMethod === "UPI" && gatewayConfig.enabled && gatewayConfig.isConfigured) {
       try {
         const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://www.aurasparkles.com").trim().replace(/\/+$/, "");
         const redirectUrl = `${appUrl}/pay/${orderId}?key=${accessKey}`;
@@ -132,6 +200,14 @@ export async function POST(request: Request) {
           gatewayPaymentUrl = gwResult.paymentUrl;
           gatewayUpiIntent = gwResult.upiIntent;
           gatewayExpiresAt = gwResult.expiresAt;
+          await withFileMutex(ORDERS_FILE, async () => {
+            storedOrder.gatewayOrderId = gatewayOrderId;
+            storedOrder.gatewayPaymentUrl = gatewayPaymentUrl;
+            storedOrder.gatewayUpiIntent = gatewayUpiIntent;
+            storedOrder.gatewayEnvironment = gatewayConfig.environment;
+            storedOrder.gatewayExpiresAt = gatewayExpiresAt;
+            saveStoredOrder(storedOrder);
+          });
           console.log(`[Aura Orders] Created UPI Gateway order: ${gatewayOrderId} for ${orderId}`);
         } else {
           console.warn(`[Aura Orders] UPI Gateway notice: ${gwResult.error}. Operating with direct HDFC UPI mode.`);
@@ -141,38 +217,12 @@ export async function POST(request: Request) {
       }
     }
 
-    const storedOrder: any = {
-      orderId,
-      customerUid: authenticatedUid,
-      customerDetails: addressSnapshot,
-      deliveryAddressSnapshot: addressSnapshot,
-      items: validatedItems,
-      subtotalPaise,
-      shippingPaise,
-      discountPaise,
-      totalPaise,
-      currency: "INR",
-      paymentMethod: "UPI",
-      paymentStatus: "PENDING_PAYMENT",
-      orderStatus: "Pending",
-      createdAt: now,
-      updatedAt: now,
-      accessKey,
-      gatewayOrderId,
-      gatewayPaymentUrl,
-      gatewayUpiIntent,
-      gatewayEnvironment: gatewayConfig.environment,
-      gatewayExpiresAt,
-    };
-
-    saveStoredOrder(storedOrder);
-
     // Asynchronously trigger ORDER_PLACED WhatsApp notification
     dispatchOrderWhatsAppNotification("ORDER_PLACED", storedOrder).catch((err) => {
       console.warn("[Aura Orders] Background WhatsApp ORDER_PLACED notification failed:", err.message);
     });
 
-    console.log(`[Aura Orders] New Order Created: ${orderId} (Total: ₹${orderTotals.finalTotal}, Status: PENDING_PAYMENT)`);
+    console.log(`[Aura Orders] New Order Created: ${orderId} (${paymentMethod}, Total: ₹${orderTotals.finalTotal}, Status: ${storedOrder.orderStatus})`);
 
     return NextResponse.json({
       success: true,
@@ -181,8 +231,10 @@ export async function POST(request: Request) {
       totalPaise,
       totalRupees: orderTotals.finalTotal,
       currency: "INR",
-      paymentStatus: "PENDING_PAYMENT",
-      paymentUrl: `/pay/${orderId}?key=${accessKey}`,
+      paymentMethod,
+      paymentStatus: storedOrder.paymentStatus,
+      orderStatus: storedOrder.orderStatus,
+      paymentUrl: paymentMethod === "UPI" ? `/pay/${orderId}?key=${accessKey}` : `/order-success/${orderId}?key=${accessKey}`,
       gatewayOrderId,
       gatewayPaymentUrl,
       gatewayUpiIntent,

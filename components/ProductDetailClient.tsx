@@ -33,7 +33,8 @@ import { SafeImage } from "@/components/SafeImage";
 import { 
   getStoredReviews, 
   getProductReviewStats, 
-  submitProductReview, 
+  fetchServerReviews,
+  submitServerProductReview, 
   verifyQualifyingOrder,
   Review 
 } from "@/lib/reviews";
@@ -140,8 +141,14 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
 
     const loadReviews = () => {
       const stored = getStoredReviews(product.id);
-      setReviews(stored);
-      setReviewStats(getProductReviewStats(product.id));
+      if (stored.length > 0) {
+        setReviews(stored);
+        setReviewStats(getProductReviewStats(product.id));
+      }
+      fetchServerReviews(product.id).then((srv) => {
+        setReviews(srv.reviews);
+        setReviewStats(srv.stats);
+      });
     };
 
     loadReviews();
@@ -163,16 +170,29 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
     setPincodeResult(res);
   };
 
-  const handleVerifyOrderInput = () => {
+  const handleVerifyOrderInput = async () => {
     if (!reviewOrderId.trim()) {
       setOrderVerificationFeedback(null);
       return;
     }
+    try {
+      const res = await fetch(
+        `/api/reviews?productId=${encodeURIComponent(product.id)}&verifyOrderId=${encodeURIComponent(reviewOrderId.trim())}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.message) {
+          setOrderVerificationFeedback(data.message);
+          return;
+        }
+      }
+    } catch {}
     const check = verifyQualifyingOrder(reviewOrderId, product.id);
     setOrderVerificationFeedback(check.message);
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormFeedback(null);
 
@@ -181,7 +201,7 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
       return;
     }
 
-    const res = submitProductReview({
+    const res = await submitServerProductReview({
       productId: product.id,
       reviewerName: reviewerName.trim(),
       rating: reviewRating,
@@ -191,6 +211,8 @@ export function ProductDetailClient({ product, relatedProducts }: ProductDetailC
     });
 
     if (res.success) {
+      if (res.reviews) setReviews(res.reviews);
+      if (res.stats) setReviewStats(res.stats);
       setFormFeedback({ text: res.message, isError: false });
       setReviewerName("");
       setReviewComment("");

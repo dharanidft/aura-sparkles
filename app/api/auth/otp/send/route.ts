@@ -97,7 +97,8 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { 
           error: dispatchResult.error || "Failed to send WhatsApp verification code.",
-          provider: dispatchResult.provider 
+          provider: dispatchResult.provider,
+          hint: "You can switch to Email OTP for instant delivery or continue with Guest Checkout.",
         },
         { status: 502 }
       );

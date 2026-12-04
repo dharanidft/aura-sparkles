@@ -95,15 +95,15 @@ function ShopContent() {
       // Search match
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
-        const matchName = product.name.toLowerCase().includes(query);
-        const matchDesc = product.description.toLowerCase().includes(query);
+        const matchName = (product.name || "").toLowerCase().includes(query);
+        const matchDesc = (product.description || "").toLowerCase().includes(query);
         const matchNotes = [
-          ...product.notes.top,
-          ...product.notes.heart,
-          ...product.notes.base,
+          ...(product.notes?.top || []),
+          ...(product.notes?.heart || []),
+          ...(product.notes?.base || []),
         ].some((n) => n.toLowerCase().includes(query));
-        const matchFamily = product.fragranceFamily.toLowerCase().includes(query);
-        const matchTagline = product.tagline.toLowerCase().includes(query);
+        const matchFamily = (product.fragranceFamily || "").toLowerCase().includes(query);
+        const matchTagline = (product.tagline || "").toLowerCase().includes(query);
         if (!matchName && !matchDesc && !matchNotes && !matchFamily && !matchTagline) return false;
       }
 
@@ -159,8 +159,8 @@ function ShopContent() {
           </h1>
           <p className="text-sm text-[#766E65] mt-2">
             {collectionFilter
-              ? `Browsing: ${collectionFilter} — ${INITIAL_PRODUCTS.filter(p => p.collection === collectionFilter).length} products`
-              : "37 hand-poured products · Tea-lights · Signature Jars · Gift Sets · Combo Offers"}
+              ? `Browsing: ${collectionFilter} — ${products.filter((p) => p.collection === collectionFilter).length} products`
+              : `${products.length} hand-poured products · Tea-lights · Signature Jars · Gift Sets · Combo Offers`}
           </p>
         </div>
 
@@ -192,7 +192,7 @@ function ShopContent() {
             <div className="flex items-center space-x-3">
               <button
                 onClick={() => setShowOnlyWishlist(!showOnlyWishlist)}
-                className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center space-x-1.5 transition-colors ${
+                className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center space-x-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B69A62] ${
                   showOnlyWishlist
                     ? "bg-[#452638] text-white border-[#452638]"
                     : "bg-white text-[#452638] border-[#EAE0D5] hover:border-[#B69A62]"
@@ -205,7 +205,8 @@ function ShopContent() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="px-4 py-2.5 bg-white border border-[#EAE0D5] rounded-xl text-xs text-[#452638] font-medium focus:outline-none focus:border-[#452638]"
+                aria-label="Sort products"
+                className="min-h-[44px] px-4 py-2.5 bg-white border border-[#EAE0D5] rounded-xl text-xs text-[#452638] font-medium focus:outline-none focus:border-[#452638] focus-visible:ring-2 focus-visible:ring-[#B69A62]"
               >
                 <option value="featured">Featured / Bestsellers</option>
                 <option value="price-low">Price: Low to High</option>
@@ -236,7 +237,7 @@ function ShopContent() {
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs transition-colors ${
+                  className={`min-h-[40px] px-4 py-2 rounded-full text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B69A62] ${
                     selectedCategory === cat
                       ? "bg-[#452638] text-white font-medium"
                       : "bg-white border border-[#EAE0D5] text-[#766E65] hover:border-[#B69A62] hover:text-[#452638]"

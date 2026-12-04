@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { 
   Sparkles, 
@@ -24,8 +23,12 @@ import {
   processChatbotUserInput 
 } from "@/lib/aura-bot/skills";
 import { formatINR } from "@/lib/shipping";
+import { useCart } from "@/lib/cart-context";
+import { SafeImage } from "@/components/SafeImage";
 
 export function AuraChatbot() {
+  const { addItem } = useCart();
+  const [addedSlug, setAddedSlug] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
@@ -136,13 +139,23 @@ export function AuraChatbot() {
       return;
     }
 
-    // Process skill engine action
+    // Process skill engine action via live concierge API (with local fallback)
     setIsTyping(true);
-    setTimeout(() => {
-      const botReply = processChatbotAction(action, payload);
-      setMessages((prev) => [...prev, botReply]);
-      setIsTyping(false);
-    }, 350);
+    fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, payload }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const botReply = data?.success && data.reply ? data.reply : processChatbotAction(action, payload);
+        setMessages((prev) => [...prev, botReply]);
+      })
+      .catch(() => {
+        const botReply = processChatbotAction(action, payload);
+        setMessages((prev) => [...prev, botReply]);
+      })
+      .finally(() => setIsTyping(false));
   };
 
   const handleSendMessage = (e?: React.FormEvent) => {
@@ -161,11 +174,21 @@ export function AuraChatbot() {
     setInputText("");
     setIsTyping(true);
 
-    setTimeout(() => {
-      const botReply = processChatbotUserInput(text);
-      setMessages((prev) => [...prev, botReply]);
-      setIsTyping(false);
-    }, 450);
+    fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const botReply = data?.success && data.reply ? data.reply : processChatbotUserInput(text);
+        setMessages((prev) => [...prev, botReply]);
+      })
+      .catch(() => {
+        const botReply = processChatbotUserInput(text);
+        setMessages((prev) => [...prev, botReply]);
+      })
+      .finally(() => setIsTyping(false));
   };
 
   return (
@@ -298,10 +321,10 @@ export function AuraChatbot() {
                               className="bg-white rounded-xl border border-[#EAE0D5] p-2.5 flex items-center space-x-3 shadow-xs hover:border-[#B69A62]/40 transition-all group"
                             >
                               <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-[#FAF7F2] flex-shrink-0 border border-[#EAE0D5]">
-                                <Image
+                                <SafeImage
                                   src={prod.image}
                                   alt={prod.name}
-                                  fill
+                                  fallbackTitle={prod.name}
                                   className="object-contain p-1"
                                 />
                               </div>
@@ -326,14 +349,30 @@ export function AuraChatbot() {
                                   )}
                                 </div>
                               </div>
-                              <Link
-                                href={`/shop/${prod.slug}`}
-                                onClick={() => setIsOpen(false)}
-                                className="px-2.5 py-1.5 bg-[#452638] hover:bg-[#5D354D] text-[#FAF7F2] rounded-lg text-[10px] font-semibold uppercase tracking-luxury flex-shrink-0 flex items-center space-x-1 transition-all"
-                              >
-                                <span>View</span>
-                                <ChevronRight className="w-3 h-3" />
-                              </Link>
+                              <div className="flex flex-col gap-1 flex-shrink-0">
+                                {prod.product && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      addItem(prod.product, 1);
+                                      setAddedSlug(prod.slug);
+                                      setTimeout(() => setAddedSlug(null), 1600);
+                                    }}
+                                    className="px-2.5 py-1 bg-[#FAF7F2] hover:bg-[#EAE0D5] border border-[#EAE0D5] text-[#452638] rounded-lg text-[10px] font-semibold uppercase tracking-wider flex items-center justify-center space-x-1 transition-all"
+                                  >
+                                    <ShoppingBag className="w-2.5 h-2.5 text-[#B69A62]" />
+                                    <span>{addedSlug === prod.slug ? "Added" : "Add"}</span>
+                                  </button>
+                                )}
+                                <Link
+                                  href={`/shop/${prod.slug}`}
+                                  onClick={() => setIsOpen(false)}
+                                  className="px-2.5 py-1 bg-[#452638] hover:bg-[#5D354D] text-[#FAF7F2] rounded-lg text-[10px] font-semibold uppercase tracking-luxury flex items-center justify-center space-x-1 transition-all"
+                                >
+                                  <span>View</span>
+                                  <ChevronRight className="w-3 h-3" />
+                                </Link>
+                              </div>
                             </div>
                           ))}
                         </div>

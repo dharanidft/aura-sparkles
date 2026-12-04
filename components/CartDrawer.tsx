@@ -18,10 +18,12 @@ import {
 import { useCart } from "@/lib/cart-context";
 import { formatINR, FREE_SHIPPING_THRESHOLD } from "@/lib/shipping";
 import { SafeImage } from "@/components/SafeImage";
+import { getStoreProducts } from "@/lib/products-data";
 
 export function CartDrawer() {
   const {
     items,
+    addItem,
     removeItem,
     updateQuantity,
     isCartOpen,
@@ -384,6 +386,48 @@ export function CartDrawer() {
               </div>
             ))
           )}
+
+          {/* 1-Click Free Shipping Threshold Upsell Add-ons */}
+          {items.length > 0 && !isUnlocked && (() => {
+            const cartIds = new Set(items.map((i) => i.product.id));
+            const suggestions = getStoreProducts()
+              .filter((p) => p.inStock && p.stockCount > 0 && !cartIds.has(p.id) && p.price <= 250)
+              .sort((a, b) => (b.isBestseller ? 1 : 0) - (a.isBestseller ? 1 : 0) || a.price - b.price)
+              .slice(0, 2);
+            if (suggestions.length === 0) return null;
+            return (
+              <div className="mt-2 p-3.5 rounded-xl bg-[#FAF7F2] border border-[#EAE0D5] space-y-2.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#452638] uppercase tracking-wider flex items-center space-x-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#B69A62]" />
+                    <span>Add {formatINR(amountNeeded)} for Free Delivery</span>
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {suggestions.map((sug) => (
+                    <div key={sug.id} className="flex items-center justify-between gap-2.5 bg-white p-2 rounded-lg border border-[#EAE0D5]/80">
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <div className="relative w-10 h-10 rounded-md overflow-hidden border border-[#EAE0D5] flex-shrink-0">
+                          <SafeImage src={sug.images?.[0] || ""} alt={sug.name} fallbackTitle={sug.name} className="object-contain p-0.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-serif font-medium text-[#452638] truncate">{sug.name}</p>
+                          <p className="text-[11px] font-semibold text-[#B69A62] tabular-nums">{formatINR(sug.price)}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => addItem(sug, 1)}
+                        className="px-3 py-1.5 min-h-[34px] bg-[#452638] hover:bg-[#5D354D] text-[#FAF7F2] text-[10px] font-semibold uppercase tracking-wider rounded-full transition-colors whitespace-nowrap"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Footer & Checkout Area with safe-area support */}

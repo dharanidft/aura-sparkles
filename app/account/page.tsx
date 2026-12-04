@@ -502,7 +502,11 @@ function AccountDashboardContent() {
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {orders.slice(0, 3).map((order) => (
+                      {orders.slice(0, 3).map((order) => {
+                        const payNorm = String(order.paymentStatus || "").toLowerCase();
+                        const isPaid = payNorm === "confirmed" || payNorm === "paid";
+                        const isReview = payNorm === "under_review" || payNorm === "payment_review";
+                        return (
                         <div
                           key={order.orderId}
                           className="p-4 rounded-xl border border-[#EAE0D5] hover:border-[#B69A62]/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -511,15 +515,15 @@ function AccountDashboardContent() {
                             <div className="flex items-center space-x-2">
                               <span className="font-mono text-xs font-bold text-[#452638]">{order.orderId}</span>
                               <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                                order.paymentStatus === "confirmed" ? "bg-emerald-50 text-emerald-700" :
-                                order.paymentStatus === "under_review" ? "bg-amber-50 text-amber-700" :
+                                isPaid ? "bg-emerald-50 text-emerald-700" :
+                                isReview ? "bg-amber-50 text-amber-700" :
                                 "bg-rose-50 text-rose-700"
                               }`}>
-                                {order.paymentStatus === "confirmed" ? "Payment Confirmed" :
-                                 order.paymentStatus === "under_review" ? "Payment Review" : "Payment Pending"}
+                                {isPaid ? "Payment Confirmed" :
+                                 isReview ? "Payment Review" : "Payment Pending"}
                               </span>
                               <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-700">
-                                {order.fulfilmentStatus || "Order Placed"}
+                                {order.fulfilmentStatus || order.orderStatus || "Order Placed"}
                               </span>
                             </div>
                             <p className="text-xs text-[#766E65]">
@@ -529,7 +533,7 @@ function AccountDashboardContent() {
 
                           <div className="flex items-center justify-between sm:justify-end space-x-4">
                             <span className="font-serif font-bold text-sm text-[#452638]">
-                              {formatINR(order.totalAmount || (order.totalPaise ? order.totalPaise / 100 : 0))}
+                              {formatINR(order.totalAmount || order.totalRupees || (order.totalPaise ? order.totalPaise / 100 : 0))}
                             </span>
                             <button
                               onClick={() => setSelectedOrder(order)}
@@ -539,7 +543,8 @@ function AccountDashboardContent() {
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -619,9 +624,10 @@ function AccountDashboardContent() {
                 ) : (
                   <div className="space-y-4">
                     {orders.map((order) => {
-                      const total = order.totalAmount || (order.totalPaise ? order.totalPaise / 100 : 0);
-                      const isPaid = order.paymentStatus === "confirmed";
-                      const isReview = order.paymentStatus === "under_review";
+                      const total = order.totalAmount || order.totalRupees || (order.totalPaise ? order.totalPaise / 100 : 0);
+                      const payNorm = String(order.paymentStatus || "").toLowerCase();
+                      const isPaid = payNorm === "confirmed" || payNorm === "paid";
+                      const isReview = payNorm === "under_review" || payNorm === "payment_review";
 
                       return (
                         <div
@@ -671,27 +677,34 @@ function AccountDashboardContent() {
                           {/* Order items body */}
                           <div className="p-4 sm:p-5 space-y-4">
                             <div className="space-y-3">
-                              {order.items?.map((item: any, idx: number) => (
+                              {order.items?.map((item: any, idx: number) => {
+                                const itemName = item.name || item.product?.name || "Handcrafted Candle";
+                                const itemImage = item.image || item.product?.images?.[0] || "";
+                                const itemPrice = item.price ?? item.product?.price ?? (item.pricePaise ? item.pricePaise / 100 : 0);
+                                const itemWeight = item.selectedWeight || item.selectedVariant || item.product?.sizeVariant;
+                                const itemFragrance = item.selectedFragrance || item.product?.fragranceFamily;
+                                return (
                                 <div key={idx} className="flex items-center space-x-3">
                                   <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-white border border-[#D6D3D1] flex-shrink-0 p-1 flex items-center justify-center">
                                     <SafeImage
-                                      src={item.image || ""}
-                                      alt={item.name}
-                                      fallbackTitle={item.name}
+                                      src={itemImage}
+                                      alt={itemName}
+                                      fallbackTitle={itemName}
                                       className="w-full h-full object-contain"
                                     />
                                   </div>
                                   <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-semibold text-[#452638] truncate">{item.name}</p>
+                                    <p className="text-xs font-semibold text-[#452638] truncate">{itemName}</p>
                                     <p className="text-[11px] text-[#766E65]">
-                                      Qty: {item.quantity} {item.selectedWeight ? `• ${item.selectedWeight}` : ""} {item.selectedFragrance ? `• ${item.selectedFragrance}` : ""}
+                                      Qty: {item.quantity} {itemWeight ? `• ${itemWeight}` : ""} {itemFragrance ? `• ${itemFragrance}` : ""}
                                     </p>
                                     <p className="text-xs font-medium text-[#452638]">
-                                      {formatINR(item.price || (item.pricePaise ? item.pricePaise / 100 : 0))}
+                                      {formatINR(itemPrice)}
                                     </p>
                                   </div>
                                 </div>
-                              ))}
+                                );
+                              })}
                             </div>
 
                             {/* Address snapshot summary */}
@@ -699,7 +712,7 @@ function AccountDashboardContent() {
                               <div className="text-[#766E65] flex items-center space-x-1.5">
                                 <MapPin className="w-3.5 h-3.5 text-[#B69A62] flex-shrink-0" />
                                 <span className="truncate">
-                                  Delivering to: <strong className="text-[#452638]">{order.deliveryAddressSnapshot?.recipientName || order.shippingAddress?.fullName}</strong> ({order.deliveryAddressSnapshot?.city || order.shippingAddress?.city}, {order.deliveryAddressSnapshot?.postalCode || order.shippingAddress?.postalCode})
+                                  Delivering to: <strong className="text-[#452638]">{order.deliveryAddressSnapshot?.recipientName || order.shippingAddress?.fullName}</strong> ({order.deliveryAddressSnapshot?.city || order.shippingAddress?.city}, {order.deliveryAddressSnapshot?.postalCode || order.shippingAddress?.postalCode || order.shippingAddress?.pincode})
                                 </span>
                               </div>
 
@@ -1192,42 +1205,51 @@ function AccountDashboardContent() {
               </button>
             </div>
 
-            {/* Status Timeline */}
-            <div className="bg-[#FAF7F2] rounded-2xl p-5 border border-[#EAE0D5] space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#452638]">Order Status</span>
-                <span className="text-xs font-semibold text-[#B69A62]">
-                  {selectedOrder.fulfilmentStatus || "Order Placed"}
-                </span>
-              </div>
+            {/* Status Timeline & Payment Verification */}
+            {(() => {
+              const payNorm = String(selectedOrder.paymentStatus || "").toLowerCase();
+              const isPaid = payNorm === "confirmed" || payNorm === "paid";
+              const isReview = payNorm === "under_review" || payNorm === "payment_review";
+              const fulUpper = String(selectedOrder.orderStatus || selectedOrder.fulfilmentStatus || "").toUpperCase();
+              const isDispatched = ["SHIPPED", "OUT_FOR_DELIVERY", "OUT FOR DELIVERY", "DELIVERED", "COMPLETED"].includes(fulUpper);
+              const isDelivered = ["DELIVERED", "COMPLETED"].includes(fulUpper);
+              return (
+                <>
+                  <div className="bg-[#FAF7F2] rounded-2xl p-5 border border-[#EAE0D5] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#452638]">Order Status</span>
+                      <span className="text-xs font-semibold text-[#B69A62]">
+                        {selectedOrder.fulfilmentStatus || "Order Placed"}
+                      </span>
+                    </div>
 
-              {/* Progress steps */}
-              <div className="grid grid-cols-4 gap-2 pt-2 text-center">
+                    {/* Progress steps */}
+                    <div className="grid grid-cols-4 gap-2 pt-2 text-center">
                 <div className="space-y-1">
                   <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto text-[10px]">✓</div>
                   <p className="text-[10px] font-semibold text-[#452638]">Placed</p>
                 </div>
                 <div className="space-y-1">
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center mx-auto text-[10px] ${
-                    selectedOrder.paymentStatus === "confirmed" ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-700"
+                    isPaid ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-700"
                   }`}>
-                    {selectedOrder.paymentStatus === "confirmed" ? "✓" : "•"}
+                    {isPaid ? "✓" : "•"}
                   </div>
                   <p className="text-[10px] font-semibold text-[#452638]">Payment</p>
                 </div>
                 <div className="space-y-1">
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center mx-auto text-[10px] ${
-                    ["Shipped", "Out for Delivery", "Delivered"].includes(selectedOrder.fulfilmentStatus) ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
+                    isDispatched ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
                   }`}>
-                    {["Shipped", "Out for Delivery", "Delivered"].includes(selectedOrder.fulfilmentStatus) ? "✓" : "3"}
+                    {isDispatched ? "✓" : "3"}
                   </div>
                   <p className="text-[10px] font-semibold text-[#452638]">Dispatched</p>
                 </div>
                 <div className="space-y-1">
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center mx-auto text-[10px] ${
-                    selectedOrder.fulfilmentStatus === "Delivered" ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
+                    isDelivered ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
                   }`}>
-                    {selectedOrder.fulfilmentStatus === "Delivered" ? "✓" : "4"}
+                    {isDelivered ? "✓" : "4"}
                   </div>
                   <p className="text-[10px] font-semibold text-[#452638]">Delivered</p>
                 </div>
@@ -1236,48 +1258,62 @@ function AccountDashboardContent() {
 
             {/* UPI Payment Verification Details */}
             <div className="rounded-2xl p-5 border border-[#EAE0D5] space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#452638]">Direct HDFC UPI Verification</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#452638]">
+                {selectedOrder.paymentMethod === "COD" ? "Cash on Delivery Settlement" : "Direct HDFC UPI Verification"}
+              </h4>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <span className="text-[#766E65] block">Payment Method:</span>
-                  <span className="font-semibold text-[#452638]">Direct UPI (dharanidft-1@okhdfcbank)</span>
+                  <span className="font-semibold text-[#452638]">
+                    {selectedOrder.paymentMethod === "COD" ? "Cash on Delivery (Pay at Doorstep)" : "Direct UPI (dharanidft-1@okhdfcbank)"}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[#766E65] block">Payment Verification:</span>
                   <span className={`font-semibold ${
-                    selectedOrder.paymentStatus === "confirmed" ? "text-emerald-700" :
-                    selectedOrder.paymentStatus === "under_review" ? "text-amber-700" : "text-rose-700"
+                    isPaid ? "text-emerald-700" :
+                    isReview ? "text-amber-700" : "text-rose-700"
                   }`}>
-                    {selectedOrder.paymentStatus === "confirmed" ? "Verified & Confirmed" :
-                     selectedOrder.paymentStatus === "under_review" ? "Screenshot Under Admin Verification" : "Pending Verification"}
+                    {isPaid ? "Verified & Confirmed" :
+                     isReview ? "Screenshot Under Admin Verification" :
+                     selectedOrder.paymentMethod === "COD" ? "Due on Delivery" : "Pending Verification"}
                   </span>
                 </div>
-                {selectedOrder.customerUtr && (
+                {(selectedOrder.customerUtr || selectedOrder.transactionReference) && (
                   <div className="col-span-2 pt-1">
                     <span className="text-[#766E65] block">Customer UPI UTR / Reference:</span>
-                    <span className="font-mono font-bold text-[#452638]">{selectedOrder.customerUtr}</span>
+                    <span className="font-mono font-bold text-[#452638]">{selectedOrder.customerUtr || selectedOrder.transactionReference}</span>
                   </div>
                 )}
               </div>
             </div>
+            </>
+                );
+              })()}
 
             {/* Items */}
             <div className="space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#452638]">Ordered Fragrances &amp; Decor</h4>
               <div className="space-y-2 divide-y divide-[#EAE0D5]">
-                {selectedOrder.items?.map((item: any, idx: number) => (
+                {selectedOrder.items?.map((item: any, idx: number) => {
+                  const itemName = item.name || item.product?.name || "Handcrafted Candle";
+                  const itemPrice = item.price ?? item.product?.price ?? (item.pricePaise ? item.pricePaise / 100 : 0);
+                  const itemWeight = item.selectedWeight || item.selectedVariant || item.product?.sizeVariant;
+                  const itemFragrance = item.selectedFragrance || item.product?.fragranceFamily;
+                  return (
                   <div key={idx} className="pt-2 flex items-center justify-between text-xs">
                     <div>
-                      <p className="font-semibold text-[#452638]">{item.name}</p>
+                      <p className="font-semibold text-[#452638]">{itemName}</p>
                       <p className="text-[11px] text-[#766E65]">
-                        Qty: {item.quantity} {item.selectedWeight ? `• ${item.selectedWeight}` : ""} {item.selectedFragrance ? `• ${item.selectedFragrance}` : ""}
+                        Qty: {item.quantity} {itemWeight ? `• ${itemWeight}` : ""} {itemFragrance ? `• ${itemFragrance}` : ""}
                       </p>
                     </div>
                     <span className="font-serif font-bold text-[#452638]">
-                      {formatINR(item.price || (item.pricePaise ? item.pricePaise / 100 : 0))}
+                      {formatINR(itemPrice)}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -1288,13 +1324,13 @@ function AccountDashboardContent() {
                 {selectedOrder.deliveryAddressSnapshot?.recipientName || selectedOrder.shippingAddress?.fullName}
               </p>
               <p className="text-[#766E65]">
-                {selectedOrder.deliveryAddressSnapshot?.addressLine1 || selectedOrder.shippingAddress?.addressLine1},{" "}
-                {selectedOrder.deliveryAddressSnapshot?.addressLine2 || selectedOrder.shippingAddress?.addressLine2}
+                {selectedOrder.deliveryAddressSnapshot?.addressLine1 || selectedOrder.shippingAddress?.addressLine1}
+                {(selectedOrder.deliveryAddressSnapshot?.addressLine2 || selectedOrder.shippingAddress?.addressLine2) ? `, ${selectedOrder.deliveryAddressSnapshot?.addressLine2 || selectedOrder.shippingAddress?.addressLine2}` : ""}
               </p>
               <p className="text-[#766E65]">
                 {selectedOrder.deliveryAddressSnapshot?.city || selectedOrder.shippingAddress?.city},{" "}
                 {selectedOrder.deliveryAddressSnapshot?.state || selectedOrder.shippingAddress?.state} —{" "}
-                <strong className="text-[#452638]">{selectedOrder.deliveryAddressSnapshot?.postalCode || selectedOrder.shippingAddress?.postalCode}</strong>
+                <strong className="text-[#452638]">{selectedOrder.deliveryAddressSnapshot?.postalCode || selectedOrder.shippingAddress?.postalCode || selectedOrder.shippingAddress?.pincode}</strong>
               </p>
               <p className="text-[#766E65]">
                 Mobile: +91 {selectedOrder.deliveryAddressSnapshot?.deliveryPhone || selectedOrder.shippingAddress?.phone}
@@ -1303,9 +1339,9 @@ function AccountDashboardContent() {
 
             {/* Total breakdown */}
             <div className="pt-3 border-t border-[#EAE0D5] flex items-center justify-between text-sm">
-              <span className="font-bold text-[#452638]">Total Amount Paid</span>
+              <span className="font-bold text-[#452638]">Total Amount</span>
               <span className="font-serif font-bold text-lg text-[#452638]">
-                {formatINR(selectedOrder.totalAmount || (selectedOrder.totalPaise ? selectedOrder.totalPaise / 100 : 0))}
+                {formatINR(selectedOrder.totalAmount || selectedOrder.totalRupees || (selectedOrder.totalPaise ? selectedOrder.totalPaise / 100 : 0))}
               </span>
             </div>
           </div>

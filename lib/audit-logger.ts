@@ -1,6 +1,6 @@
-import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 export interface AuditLogEntry {
   id: string;
@@ -19,12 +19,7 @@ const AUDIT_FILE = path.join(DATA_DIR, "admin-audit.json");
 const MAX_AUDIT_ENTRIES = 1000;
 
 function ensureAuditFile() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(AUDIT_FILE)) {
-    fs.writeFileSync(AUDIT_FILE, JSON.stringify([]), "utf8");
-  }
+  ensureJsonFile(AUDIT_FILE, []);
 }
 
 export function logAdminAction(entry: Omit<AuditLogEntry, "id" | "timestamp">): void {
@@ -40,14 +35,8 @@ export function logAdminAction(entry: Omit<AuditLogEntry, "id" | "timestamp">): 
       ...entry,
     };
 
-    let logs: AuditLogEntry[] = [];
-    try {
-      const raw = fs.readFileSync(AUDIT_FILE, "utf8");
-      logs = JSON.parse(raw);
-      if (!Array.isArray(logs)) logs = [];
-    } catch {
-      logs = [];
-    }
+    let logs = readJsonSafeSync<AuditLogEntry[]>(AUDIT_FILE, []);
+    if (!Array.isArray(logs)) logs = [];
 
     logs.unshift(fullEntry);
 
@@ -56,7 +45,7 @@ export function logAdminAction(entry: Omit<AuditLogEntry, "id" | "timestamp">): 
       logs = logs.slice(0, MAX_AUDIT_ENTRIES);
     }
 
-    fs.writeFileSync(AUDIT_FILE, JSON.stringify(logs, null, 2), "utf8");
+    writeJsonAtomicSync(AUDIT_FILE, logs);
 
     // Also output to server console for monitoring
     const prefix = fullEntry.severity === "CRITICAL" ? "🔴 [SECURITY ALERT]" : "🛡️ [ADMIN AUDIT]";
@@ -69,8 +58,7 @@ export function logAdminAction(entry: Omit<AuditLogEntry, "id" | "timestamp">): 
 export function getAuditLogs(limit: number = 100): AuditLogEntry[] {
   try {
     ensureAuditFile();
-    const raw = fs.readFileSync(AUDIT_FILE, "utf8");
-    const logs = JSON.parse(raw) as AuditLogEntry[];
+    const logs = readJsonSafeSync<AuditLogEntry[]>(AUDIT_FILE, []);
     return Array.isArray(logs) ? logs.slice(0, limit) : [];
   } catch {
     return [];

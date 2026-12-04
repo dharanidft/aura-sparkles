@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
+import path from "path";
 import { 
   getAuthoritativeProducts, 
   saveAuthoritativeProducts, 
   resetAuthoritativeProducts,
   updateAuthoritativeProduct 
 } from "@/lib/product-store";
+import { withFileMutex } from "@/lib/json-store";
 import { verifyAdminRequest } from "@/lib/security";
 import { Product } from "@/lib/types";
 
 export const runtime = "nodejs";
+const PRODUCTS_FILE = path.join(process.cwd(), "data", "products.json");
 
 export async function GET(request: Request) {
   const products = getAuthoritativeProducts();
@@ -29,7 +32,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Invalid payload: 'id' and 'updates' object are required." }, { status: 400 });
     }
 
-    const updated = updateAuthoritativeProduct(id, updates);
+    const updated = await withFileMutex(PRODUCTS_FILE, () => updateAuthoritativeProduct(id, updates));
     if (!updated) {
       return NextResponse.json({ error: `Product with id '${id}' not found.` }, { status: 404 });
     }
@@ -59,7 +62,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Invalid payload: 'products' array is required." }, { status: 400 });
     }
 
-    saveAuthoritativeProducts(products as Product[]);
+    await withFileMutex(PRODUCTS_FILE, () => saveAuthoritativeProducts(products as Product[]));
 
     return NextResponse.json({
       success: true,
@@ -79,7 +82,7 @@ export async function DELETE(request: Request) {
   }
 
   try {
-    const defaults = resetAuthoritativeProducts();
+    const defaults = await withFileMutex(PRODUCTS_FILE, () => resetAuthoritativeProducts());
     return NextResponse.json({
       success: true,
       message: "Catalog restored to default products.",

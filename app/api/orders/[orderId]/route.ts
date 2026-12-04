@@ -43,8 +43,9 @@ export async function GET(
         if (gwStatus.success && gwStatus.status === "paid") {
           console.log(`[Aura Orders] Order ${order.orderId} verified as PAID by UPI Gateway!`);
           order.paymentStatus = "PAID";
-          order.orderStatus = "Confirmed";
+          order.orderStatus = "CONFIRMED";
           order.gatewayStatus = "paid";
+          order.updatedAt = new Date().toISOString();
           if (gwStatus.utr && !order.proof) {
             order.proof = {
               orderId: order.orderId,
@@ -82,10 +83,17 @@ export async function GET(
         customerName: order.customerDetails.fullName,
         customerPhone: order.customerDetails.phone,
         customerEmail: order.customerDetails.email,
+        items: order.items,
+        subtotalPaise: order.subtotalPaise,
+        shippingPaise: order.shippingPaise,
+        discountPaise: order.discountPaise,
         totalPaise: order.totalPaise,
         totalRupees: amountRupees,
+        paymentMethod: order.paymentMethod,
         paymentStatus: order.paymentStatus,
         orderStatus: order.orderStatus,
+        shippingAddress: order.deliveryAddressSnapshot || order.customerDetails,
+        shipment: order.shipment,
         createdAt: order.createdAt,
         itemsCount: order.items.reduce((acc, i) => acc + i.quantity, 0),
         hasProof: !!order.proof,

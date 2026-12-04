@@ -27,11 +27,18 @@ export default function CorporateGiftingPage() {
     email: "",
     phone: "",
     giftingType: "Corporate Gifting",
-    quantity: "50-100 units",
+    quantity: "50 – 100 units",
     targetDate: "",
+    customBranding: true,
     city: "",
     message: "",
   });
+
+  const selectTierAndScroll = (qtyRange: string) => {
+    setFormData((prev) => ({ ...prev, quantity: qtyRange }));
+    const el = document.getElementById("enquiry-form");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -50,7 +57,7 @@ export default function CorporateGiftingPage() {
           email: formData.email,
           phone: formData.phone,
           subject: `[B2B / Corporate Enquiry] ${formData.giftingType} - ${formData.companyName || formData.name}`,
-          message: `Gifting Type: ${formData.giftingType}\nCompany/Event: ${formData.companyName}\nEstimated Quantity: ${formData.quantity}\nTarget Delivery Date: ${formData.targetDate || "Not specified"}\nDestination City: ${formData.city || "Not specified"}\n\nClient Requirements:\n${formData.message}`,
+          message: `Gifting Type: ${formData.giftingType}\nCompany/Event: ${formData.companyName}\nEstimated Quantity: ${formData.quantity}\nCustom Foil Sleeve / Calligraphic Tag: ${formData.customBranding ? "Yes" : "No"}\nTarget Delivery Date: ${formData.targetDate || "Not specified"}\nDestination City: ${formData.city || "Not specified"}\n\nClient Requirements:\n${formData.message}`,
         }),
       });
 
@@ -199,6 +206,13 @@ export default function CorporateGiftingPage() {
                   <span>Assorted or single fragrance selection</span>
                 </li>
               </ul>
+              <button
+                type="button"
+                onClick={() => selectTierAndScroll("25 – 49 units")}
+                className="w-full py-2.5 mt-2 border border-[#452638] text-[#452638] hover:bg-[#452638] hover:text-white rounded-full text-xs font-semibold uppercase tracking-luxury transition-colors"
+              >
+                Select Tier 1 Quote
+              </button>
             </div>
 
             <div className="p-8 rounded-2xl bg-white border-2 border-[#452638] space-y-4 shadow-md relative">
@@ -228,6 +242,13 @@ export default function CorporateGiftingPage() {
                   <span>Priority production timeline</span>
                 </li>
               </ul>
+              <button
+                type="button"
+                onClick={() => selectTierAndScroll("50 – 100 units")}
+                className="w-full py-2.5 mt-2 bg-[#452638] hover:bg-[#5D354D] text-white rounded-full text-xs font-semibold uppercase tracking-luxury transition-colors"
+              >
+                Select Tier 2 Quote
+              </button>
             </div>
 
             <div className="p-8 rounded-2xl bg-white border border-[#EAE0D5] space-y-4 shadow-sm relative">
@@ -254,6 +275,13 @@ export default function CorporateGiftingPage() {
                   <span>Multi-location direct courier dispatch across India</span>
                 </li>
               </ul>
+              <button
+                type="button"
+                onClick={() => selectTierAndScroll("251 – 500 units")}
+                className="w-full py-2.5 mt-2 border border-[#452638] text-[#452638] hover:bg-[#452638] hover:text-white rounded-full text-xs font-semibold uppercase tracking-luxury transition-colors"
+              >
+                Select Tier 3 Quote
+              </button>
             </div>
           </div>
         </div>
@@ -394,6 +422,28 @@ export default function CorporateGiftingPage() {
                       className="w-full px-4 py-3 rounded-xl border border-[#EAE0D5] bg-white text-xs focus:ring-1 focus:ring-[#452638] focus:border-[#452638] outline-none"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-[#452638]">Target Event / Delivery Date</label>
+                    <input
+                      type="date"
+                      value={formData.targetDate}
+                      onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-[#EAE0D5] bg-white text-xs focus:ring-1 focus:ring-[#452638] focus:border-[#452638] outline-none"
+                    />
+                  </div>
+
+                  <label className="flex items-center space-x-2.5 pt-4 sm:pt-5 cursor-pointer text-xs text-[#452638] font-medium">
+                    <input
+                      type="checkbox"
+                      checked={formData.customBranding}
+                      onChange={(e) => setFormData({ ...formData, customBranding: e.target.checked })}
+                      className="w-4 h-4 text-[#452638] rounded border-[#EAE0D5] focus:ring-[#452638]"
+                    />
+                    <span>Include custom gold-foil logo sleeve / calligraphy tags</span>
+                  </label>
                 </div>
 
                 <div className="space-y-1">

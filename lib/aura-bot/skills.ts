@@ -1,4 +1,5 @@
 export interface BotProductRecommendation {
+  id?: string;
   name: string;
   slug: string;
   price: number;
@@ -7,6 +8,7 @@ export interface BotProductRecommendation {
   image: string;
   size?: string;
   highlight: string;
+  product?: any;
 }
 
 export interface BotQuickAction {
@@ -375,20 +377,33 @@ export function processChatbotAction(action: string, payload?: string): BotMessa
     case "menu_reset":
       return getInitialWelcomeMessage();
 
-    default:
-      return {
-        id: `default-${Date.now()}`,
-        sender: "bot",
-        text: "I can help you find scents, choose gifts, track your package, or connect with our Chennai team.",
-        quickActions: [
-          { label: "🕯️ Scent Matcher", action: "skill_scent_start" },
-          { label: "🎁 Find a Gift", action: "skill_gift_start" },
-          { label: "📦 Track Order", action: "skill_track_order" },
-          { label: "💬 WhatsApp Help", action: "skill_whatsapp_handoff" },
-        ],
-        timestamp: ts,
-      };
-  }
+      default:
+        return {
+          id: `default-${Date.now()}`,
+          sender: "bot",
+          text: "I can help you find scents, choose gifts, track your package, or connect with our Chennai team.",
+          quickActions: [
+            { label: "🕯️ Scent Matcher", action: "skill_scent_start" },
+            { label: "🎁 Find a Gift", action: "skill_gift_start" },
+            { label: "📦 Track Order", action: "skill_track_order" },
+            { label: "💬 WhatsApp Help", action: "skill_whatsapp_handoff" },
+          ],
+          timestamp: ts,
+        };
+    }
+
+  return {
+    id: `default-${Date.now()}`,
+    sender: "bot",
+    text: "I can help you find scents, choose gifts, track your package, or connect with our Chennai team.",
+    quickActions: [
+      { label: "🕯️ Scent Matcher", action: "skill_scent_start" },
+      { label: "🎁 Find a Gift", action: "skill_gift_start" },
+      { label: "📦 Track Order", action: "skill_track_order" },
+      { label: "💬 WhatsApp Help", action: "skill_whatsapp_handoff" },
+    ],
+    timestamp: ts,
+  };
 }
 
 // ─── Natural Language Free-Text Intent Matcher ────────────────────────────────

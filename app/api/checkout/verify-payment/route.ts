@@ -1,9 +1,59 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import path from "path";
 import { checkRateLimit, getClientIp, createRateLimitResponse } from "@/lib/rate-limit";
 import { logAdminAction } from "@/lib/audit-logger";
+import { getStoredOrderById, saveStoredOrder } from "@/lib/order-store";
+import { withFileMutex } from "@/lib/json-store";
+import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
 
 export const runtime = "nodejs";
+const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
+
+async function markOrderPaidIfPresent(orderId: unknown, accessKey: unknown, paymentId: string, gatewayOrderId?: string) {
+  if (typeof orderId !== "string" || !orderId.trim()) return;
+  await withFileMutex(ORDERS_FILE, async () => {
+    const order = getStoredOrderById(orderId.trim());
+    if (!order) return;
+    if (typeof accessKey === "string" && accessKey && order.accessKey !== accessKey) return;
+    if (order.paymentStatus === "PAID" || order.paymentStatus === "CONFIRMED") return;
+
+    const now = new Date().toISOString();
+    const prevPayment = order.paymentStatus;
+    const prevOrder = order.orderStatus;
+    order.paymentStatus = "PAID";
+    order.orderStatus = "CONFIRMED";
+    order.updatedAt = now;
+    if (!order.proof) {
+      order.proof = {
+        orderId: order.orderId,
+        transactionReference: paymentId,
+        screenshotStoragePath: "",
+        screenshotFileName: "verified_via_razorpay",
+        screenshotMimeType: "application/json",
+        fileSizeBytes: 0,
+        submittedAt: now,
+        verificationStatus: "VERIFIED",
+        verifiedBy: "RAZORPAY_HMAC",
+        verifiedAt: now,
+        verificationNote: `Verified Razorpay payment (${paymentId})`,
+      };
+    }
+    order.auditTrail = order.auditTrail || [];
+    order.auditTrail.unshift({
+      id: `AUDIT-${crypto.randomBytes(4).toString("hex")}`,
+      timestamp: now,
+      action: "RAZORPAY_PAYMENT_VERIFIED",
+      changedByRole: "SYSTEM",
+      author: "Razorpay Verification",
+      previousStatus: `${prevOrder} / ${prevPayment}`,
+      newStatus: "CONFIRMED / PAID",
+      metadata: { paymentId, gatewayOrderId },
+    });
+    saveStoredOrder(order);
+    dispatchOrderWhatsAppNotification("PAYMENT_VERIFIED", order).catch(() => {});
+  });
+}
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -14,7 +64,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json().catch(() => ({}));
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId, accessKey } = body;
 
     const secret = process.env.RAZORPAY_KEY_SECRET;
     const isProd = process.env.NODE_ENV === "production";
@@ -62,6 +112,8 @@ export async function POST(request: Request) {
         );
       }
 
+      await markOrderPaidIfPresent(orderId, accessKey, razorpay_payment_id, razorpay_order_id);
+
       return NextResponse.json({
         verified: true,
         paymentId: razorpay_payment_id,
@@ -85,10 +137,12 @@ export async function POST(request: Request) {
     }
 
     // 3. Local Development Demo Fallback (Non-production only)
+    const testPayId = razorpay_payment_id || `test_pay_${Date.now()}`;
+    await markOrderPaidIfPresent(orderId, accessKey, testPayId, razorpay_order_id);
     console.warn(`[Aura Security] Test mode payment verification for ${razorpay_order_id} (allowed only in development)`);
     return NextResponse.json({
       verified: true,
-      paymentId: razorpay_payment_id || `test_pay_${Date.now()}`,
+      paymentId: testPayId,
       message: "Test transaction verified in local development mode.",
     });
   } catch (error: any) {

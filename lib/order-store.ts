@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { StoredOrder, OrderPaymentStatus, PaymentProof } from "./upi-types";
+import { StoredOrder } from "./upi-types";
+import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
@@ -14,20 +15,13 @@ function ensureDirectories() {
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
-  if (!fs.existsSync(ORDERS_FILE)) {
-    fs.writeFileSync(ORDERS_FILE, JSON.stringify([]), "utf8");
-  }
+  ensureJsonFile(ORDERS_FILE, []);
 }
 
 export function getAllStoredOrders(): StoredOrder[] {
   ensureDirectories();
-  try {
-    const raw = fs.readFileSync(ORDERS_FILE, "utf8");
-    return JSON.parse(raw) as StoredOrder[];
-  } catch (err) {
-    console.error("Error reading orders store:", err);
-    return [];
-  }
+  const parsed = readJsonSafeSync<StoredOrder[]>(ORDERS_FILE, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 export function getStoredOrderById(orderId: string): StoredOrder | null {
@@ -44,15 +38,33 @@ export function saveStoredOrder(order: StoredOrder): void {
   } else {
     orders.unshift(order);
   }
-  fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 2), "utf8");
+  writeJsonAtomicSync(ORDERS_FILE, orders);
 }
 
 export function generateAuraOrderId(): string {
   ensureDirectories();
   const year = new Date().getFullYear();
   const orders = getAllStoredOrders();
-  const nextSeq = (orders.length + 1).toString().padStart(6, "0");
-  return `AURA-${year}-${nextSeq}`;
+  const prefix = `AURA-${year}-`;
+  let maxSeq = 0;
+
+  for (const ord of orders) {
+    if (ord.orderId && ord.orderId.startsWith(prefix)) {
+      const seqPart = parseInt(ord.orderId.slice(prefix.length), 10);
+      if (!Number.isNaN(seqPart) && seqPart > maxSeq) {
+        maxSeq = seqPart;
+      }
+    }
+  }
+
+  let nextSeq = maxSeq + 1;
+  let candidate = `${prefix}${nextSeq.toString().padStart(6, "0")}`;
+  const existingIds = new Set(orders.map((o) => o.orderId.toUpperCase()));
+  while (existingIds.has(candidate.toUpperCase())) {
+    nextSeq += 1;
+    candidate = `${prefix}${nextSeq.toString().padStart(6, "0")}`;
+  }
+  return candidate;
 }
 
 export function generateAccessKey(): string {

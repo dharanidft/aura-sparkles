@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { getStoredOrderById, saveStoredOrder, getUploadsDirectory, sanitizeFileName } from "@/lib/order-store";
-import { PaymentProof } from "@/lib/upi-types";
+import { withFileMutex } from "@/lib/json-store";
+import { PaymentProof, OrderAuditLogEntry } from "@/lib/upi-types";
 import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
 
 export const runtime = "nodejs";
+const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/jpg"];
@@ -109,28 +112,52 @@ export async function POST(
       verificationStatus: "PENDING",
     };
 
-    // Update order status to PAYMENT_REVIEW
-    const previousStatus = order.paymentStatus;
-    order.paymentStatus = "PAYMENT_REVIEW";
-    order.updatedAt = now;
-    order.proof = paymentProof;
+    const updatedOrder = await withFileMutex(ORDERS_FILE, async () => {
+      const freshOrder = getStoredOrderById(orderId) || order;
+      const previousStatus = freshOrder.paymentStatus;
+      const previousOrderStatus = freshOrder.orderStatus;
 
-    if (!order.adminAuditLog) {
-      order.adminAuditLog = [];
-    }
-    order.adminAuditLog.push({
-      action: "PAYMENT_PROOF_SUBMITTED",
-      admin: "CUSTOMER",
-      timestamp: now,
-      previousStatus,
-      newStatus: "PAYMENT_REVIEW",
-      reason: `Customer submitted screenshot (${safeFileName}) with UTR: ${utr}`,
+      freshOrder.paymentStatus = "PAYMENT_REVIEW";
+      if (freshOrder.orderStatus === "PENDING_PAYMENT" || freshOrder.orderStatus === "Pending") {
+        freshOrder.orderStatus = "PAYMENT_REVIEW";
+      }
+      freshOrder.updatedAt = now;
+      freshOrder.proof = paymentProof;
+
+      if (!freshOrder.auditTrail) {
+        freshOrder.auditTrail = [];
+      }
+      const auditEntry: OrderAuditLogEntry = {
+        id: `AUDIT-${crypto.randomBytes(4).toString("hex")}`,
+        timestamp: now,
+        action: "PAYMENT_PROOF_SUBMITTED",
+        changedByRole: "CUSTOMER",
+        author: freshOrder.customerDetails?.fullName || "Customer",
+        previousStatus: `${previousOrderStatus} / ${previousStatus}`,
+        newStatus: `${freshOrder.orderStatus} / PAYMENT_REVIEW`,
+        reason: `Customer uploaded screenshot (${safeFileName}) with UTR: ${utr}`,
+        metadata: { utr, fileName: safeFileName },
+      };
+      freshOrder.auditTrail.unshift(auditEntry);
+
+      if (!freshOrder.adminAuditLog) {
+        freshOrder.adminAuditLog = [];
+      }
+      freshOrder.adminAuditLog.push({
+        action: "PAYMENT_PROOF_SUBMITTED",
+        admin: "CUSTOMER",
+        timestamp: now,
+        previousStatus,
+        newStatus: "PAYMENT_REVIEW",
+        reason: `Customer submitted screenshot (${safeFileName}) with UTR: ${utr}`,
+      });
+
+      saveStoredOrder(freshOrder);
+      return freshOrder;
     });
 
-    saveStoredOrder(order);
-
     // Asynchronously trigger PAYMENT_PROOF_SUBMITTED WhatsApp notification
-    dispatchOrderWhatsAppNotification("PAYMENT_PROOF_SUBMITTED", order).catch((err) => {
+    dispatchOrderWhatsAppNotification("PAYMENT_PROOF_SUBMITTED", updatedOrder).catch((err) => {
       console.warn("[Aura Orders] Background WhatsApp PAYMENT_PROOF_SUBMITTED failed:", err.message);
     });
 

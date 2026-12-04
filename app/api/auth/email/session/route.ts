@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
+import { verifyFirebaseIdToken } from "@/lib/firebase-server";
 import { 
   getCustomerByEmail, 
   saveCustomer, 
+  generateCustomerUid,
   getCustomerAddresses,
   linkOrdersToCustomer
 } from "@/lib/customer-store";
 import { createSessionToken, SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "@/lib/session";
-import { Customer } from "@/lib/customer-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,18 +15,28 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
-    const { uid, email, emailVerified = true, displayName } = body;
+    const { idToken, displayName } = body;
 
-    if (!uid || !email) {
+    if (!idToken || typeof idToken !== "string") {
       return NextResponse.json(
-        { error: "Firebase UID and email are required." },
-        { status: 400 }
+        { error: "Verifiable Firebase ID token is required." },
+        { status: 401 }
       );
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    // Verify Firebase JWT directly with Google Identity Toolkit
+    const verification = await verifyFirebaseIdToken(idToken);
+    if (!verification.valid || !verification.user?.email) {
+      return NextResponse.json(
+        { error: verification.error || "Invalid or unverified Firebase session token." },
+        { status: 401 }
+      );
+    }
 
-    // Retrieve or create customer profile
+    const fbUser = verification.user;
+    const cleanEmail = fbUser.email!;
+
+    // Retrieve or create customer profile (preserve canonical customer UID if existing)
     let customer = getCustomerByEmail(cleanEmail);
     const now = new Date().toISOString();
     let isNewCustomer = false;
@@ -33,10 +44,15 @@ export async function POST(request: Request) {
     if (!customer) {
       isNewCustomer = true;
       customer = {
-        uid, // Use Firebase UID directly
+        uid: fbUser.uid || generateCustomerUid(),
         email: cleanEmail,
-        emailVerified: Boolean(emailVerified),
-        displayName: displayName || cleanEmail.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()),
+        emailVerified: fbUser.emailVerified,
+        displayName:
+          (displayName || fbUser.displayName || "").trim() ||
+          cleanEmail
+            .split("@")[0]
+            .replace(/[._-]/g, " ")
+            .replace(/\b\w/g, (c: string) => c.toUpperCase()),
         createdAt: now,
         updatedAt: now,
         lastLoginAt: now,
@@ -44,18 +60,18 @@ export async function POST(request: Request) {
       };
       saveCustomer(customer);
     } else {
-      // Update existing customer with Firebase UID if needed
-      customer.uid = uid;
+      // Preserve canonical UID so saved addresses & linked orders remain attached
       customer.lastLoginAt = now;
-      customer.emailVerified = true;
-      if (displayName && !customer.displayName) {
-        customer.displayName = displayName;
+      customer.emailVerified = fbUser.emailVerified || customer.emailVerified;
+      if ((displayName || fbUser.displayName) && !customer.displayName) {
+        customer.displayName = (displayName || fbUser.displayName || "").trim();
       }
+      customer.updatedAt = now;
       saveCustomer(customer);
     }
 
-    // Link previous guest orders placed with this email
-    linkOrdersToCustomer(customer.uid, cleanEmail);
+    // Link previous guest orders placed with this email or phone
+    linkOrdersToCustomer(customer.uid, cleanEmail, customer.phoneNumber);
 
     // Create session token and set cookie
     const sessionToken = createSessionToken(customer.uid, cleanEmail, customer.phoneNumber);

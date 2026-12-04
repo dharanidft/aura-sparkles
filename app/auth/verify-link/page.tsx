@@ -67,15 +67,14 @@ function VerifyEmailLinkContent() {
       const currentUrl = window.location.href;
       const credential = await signInWithFirebaseEmailLink(emailToUse, currentUrl);
       const user = credential.user;
+      const idToken = await user.getIdToken();
 
-      // Sync session to backend
+      // Sync session to backend with server-verified Firebase ID token
       const res = await fetch("/api/auth/email/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          uid: user.uid,
-          email: user.email,
-          emailVerified: user.emailVerified,
+          idToken,
           displayName: user.displayName,
         }),
       });

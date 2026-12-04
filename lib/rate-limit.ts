@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import path from "path";
+import { ensureJsonFile, readJsonSafeSync, writeJsonAtomicSync } from "./json-store";
 
 interface RateLimitConfig {
   maxRequests: number;
@@ -9,27 +11,54 @@ interface ClientRecord {
   timestamps: number[];
 }
 
+const RATE_LIMIT_FILE = path.join(process.cwd(), "data", "rate-limits.json");
+const MAX_PERSIST_AGE_MS = 60 * 60 * 1000;
+
 const globalForRateLimit = globalThis as unknown as {
   rateLimitMap?: Map<string, ClientRecord>;
+  rateLimitHydrated?: boolean;
+  rateLimitLastFlush?: number;
 };
 
 const clientMap = globalForRateLimit.rateLimitMap || new Map<string, ClientRecord>();
 
-if (process.env.NODE_ENV !== "production") {
+if (!globalForRateLimit.rateLimitHydrated) {
+  ensureJsonFile(RATE_LIMIT_FILE, {});
+  const persisted = readJsonSafeSync<Record<string, ClientRecord>>(RATE_LIMIT_FILE, {});
+  const now = Date.now();
+  if (persisted && typeof persisted === "object") {
+    for (const [k, rec] of Object.entries(persisted)) {
+      const fresh = (rec?.timestamps || []).filter((t) => now - t < MAX_PERSIST_AGE_MS);
+      if (fresh.length > 0) clientMap.set(k, { timestamps: fresh });
+    }
+  }
   globalForRateLimit.rateLimitMap = clientMap;
+  globalForRateLimit.rateLimitHydrated = true;
+}
+
+function flushRateLimitsToDisk(force = false): void {
+  const now = Date.now();
+  if (!force && globalForRateLimit.rateLimitLastFlush && now - globalForRateLimit.rateLimitLastFlush < 5000) {
+    return;
+  }
+  globalForRateLimit.rateLimitLastFlush = now;
+  try {
+    const out: Record<string, ClientRecord> = {};
+    clientMap.forEach((rec, key) => {
+      const fresh = rec.timestamps.filter((t) => now - t < MAX_PERSIST_AGE_MS);
+      if (fresh.length > 0) out[key] = { timestamps: fresh };
+      else clientMap.delete(key);
+    });
+    writeJsonAtomicSync(RATE_LIMIT_FILE, out);
+  } catch (err) {
+    console.warn("[RateLimit] Persistence warning:", err);
+  }
 }
 
 // Periodic cleanup every 5 minutes to prevent memory leaks
 if (typeof setInterval !== "undefined") {
   setInterval(() => {
-    const now = Date.now();
-    clientMap.forEach((record, key) => {
-      // Remove records older than 1 hour
-      record.timestamps = record.timestamps.filter((t: number) => now - t < 60 * 60 * 1000);
-      if (record.timestamps.length === 0) {
-        clientMap.delete(key);
-      }
-    });
+    flushRateLimitsToDisk(true);
   }, 5 * 60 * 1000);
 }
 
@@ -93,6 +122,7 @@ export function checkRateLimit(
 
   record.timestamps.push(now);
   clientMap.set(identifier, record);
+  flushRateLimitsToDisk(false);
 
   const remaining = Math.max(0, config.maxRequests - record.timestamps.length);
   const resetSeconds = Math.ceil(config.windowMs / 1000);

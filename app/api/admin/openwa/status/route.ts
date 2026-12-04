@@ -10,8 +10,16 @@ export async function GET(request: Request) {
   }
 
   const baseUrl = process.env.OPENWA_BASE_URL || "http://localhost:2785";
-  const apiKey = process.env.OPENWA_API_KEY || "owa_k1_23dff2d2ae23e8ccc174eaeb34b2aee0c4cbf99fdeb8a965edf8013ebc6653ec";
+  const apiKey = process.env.OPENWA_API_KEY || "";
   const sessionTarget = process.env.OPENWA_SESSION_ID || "aura";
+
+  if (!apiKey) {
+    return NextResponse.json({
+      online: false,
+      status: "unconfigured",
+      message: "OPENWA_API_KEY is not configured in environment.",
+    });
+  }
 
   try {
     // 1. Check if OpenWA is alive
@@ -100,7 +108,11 @@ export async function POST(req: Request) {
   }
 
   const baseUrl = process.env.OPENWA_BASE_URL || "http://localhost:2785";
-  const apiKey = process.env.OPENWA_API_KEY || "owa_k1_23dff2d2ae23e8ccc174eaeb34b2aee0c4cbf99fdeb8a965edf8013ebc6653ec";
+  const apiKey = process.env.OPENWA_API_KEY || "";
+
+  if (!apiKey) {
+    return NextResponse.json({ success: false, error: "OPENWA_API_KEY is not configured." }, { status: 500 });
+  }
 
   try {
     const body = await req.json().catch(() => ({}));
