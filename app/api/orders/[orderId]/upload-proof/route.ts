@@ -6,6 +6,7 @@ import { getStoredOrderById, saveStoredOrder, getUploadsDirectory, sanitizeFileN
 import { withFileMutex } from "@/lib/json-store";
 import { PaymentProof, OrderAuditLogEntry } from "@/lib/upi-types";
 import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
+import { sendAdminOrderAlertEmail } from "@/lib/admin-alerts";
 
 export const runtime = "nodejs";
 const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
@@ -160,6 +161,7 @@ export async function POST(
     dispatchOrderWhatsAppNotification("PAYMENT_PROOF_SUBMITTED", updatedOrder).catch((err) => {
       console.warn("[Aura Orders] Background WhatsApp PAYMENT_PROOF_SUBMITTED failed:", err.message);
     });
+    sendAdminOrderAlertEmail("PAYMENT_PROOF_UPLOADED", updatedOrder).catch(() => {});
 
     console.log(`[Aura Orders] Payment proof submitted for ${orderId}: UTR=${utr}, Status changed to PAYMENT_REVIEW`);
 
