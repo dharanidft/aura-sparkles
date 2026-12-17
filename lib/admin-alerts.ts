@@ -128,8 +128,8 @@ export async function sendAdminOrderAlertEmail(
       .filter(Boolean)
       .join("\n");
 
-    await Promise.allSettled(
-      recipients.map((to) =>
+    await Promise.allSettled([
+      ...recipients.map((to) =>
         sendTransactionalEmail({
           to,
           subject: `[Aura Admin] ${subjectPrefix}`,
@@ -137,9 +137,59 @@ export async function sendAdminOrderAlertEmail(
           text,
           logTag: "[Aura Admin Alert]",
         })
-      )
-    );
+      ),
+      sendAdminOrderSmsAlert(event, order, totalRupees),
+    ]);
   } catch (err) {
     console.warn("[Aura Admin Alert] Failed to send admin alert:", err);
+  }
+}
+
+async function sendAdminOrderSmsAlert(
+  event: AdminAlertEventType,
+  order: StoredOrder,
+  totalRupees: string
+): Promise<void> {
+  const authKey = process.env.MSG91_AUTH_KEY?.trim();
+  const adminPhone = (process.env.ADMIN_ALERT_PHONE || "919840022902").replace(/\D/g, "");
+  if (!authKey || !adminPhone) return;
+
+  const customerName = order.customerDetails?.fullName || "Guest";
+  const smsText = `Aura Sparkles ${event}: Order ${order.orderId} (${totalRupees}) by ${customerName}. Check /admin.`;
+
+  try {
+    const flowId = process.env.MSG91_ADMIN_FLOW_ID?.trim();
+    if (flowId) {
+      await fetch("https://control.msg91.com/api/v5/flow/", {
+        method: "POST",
+        headers: {
+          authkey: authKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          template_id: flowId,
+          recipients: [
+            {
+              mobiles: adminPhone,
+              order_id: order.orderId,
+              amount: totalRupees,
+              customer: customerName,
+              event,
+            },
+          ],
+        }),
+      });
+    } else {
+      const url = new URL("https://api.msg91.com/api/sendhttp.php");
+      url.searchParams.set("authkey", authKey);
+      url.searchParams.set("mobiles", adminPhone);
+      url.searchParams.set("message", smsText);
+      url.searchParams.set("sender", process.env.MSG91_SENDER_ID || "AURASP");
+      url.searchParams.set("route", "4");
+      url.searchParams.set("country", "91");
+      await fetch(url.toString());
+    }
+  } catch (err) {
+    console.warn("[Aura Admin SMS Alert] Failed:", err);
   }
 }

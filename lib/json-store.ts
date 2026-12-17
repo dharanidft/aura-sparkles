@@ -1,6 +1,35 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import {
+  isFirebaseAdminConfigured,
+  readFirestoreCollection,
+  writeFirestoreCollection,
+} from "./firebase-cloud";
+
+const CLOUD_SYNCED_DOCS = new Set(["orders", "products", "customers", "reviews"]);
+const hydratedDocs = new Set<string>();
+
+function getCloudDocId(filePath: string): string | null {
+  const base = path.basename(filePath, ".json");
+  return CLOUD_SYNCED_DOCS.has(base) ? base : null;
+}
+
+/**
+ * Hydrates a local JSON file from Firestore once per container lifecycle.
+ */
+export async function hydrateJsonFromCloud<T>(filePath: string): Promise<void> {
+  const docId = getCloudDocId(filePath);
+  if (!docId || hydratedDocs.has(docId) || !isFirebaseAdminConfigured()) return;
+  hydratedDocs.add(docId);
+
+  const cloudData = await readFirestoreCollection<T>(docId);
+  if (cloudData !== null) {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(cloudData, null, 2), "utf8");
+  }
+}
 
 const fileQueues = new Map<string, Promise<unknown>>();
 
@@ -32,6 +61,10 @@ export function writeJsonAtomicSync(filePath: string, data: unknown): void {
   try {
     fs.writeFileSync(tmpPath, serialized, "utf8");
     fs.renameSync(tmpPath, filePath);
+    const docId = getCloudDocId(filePath);
+    if (docId && isFirebaseAdminConfigured()) {
+      writeFirestoreCollection(docId, data).catch(() => {});
+    }
   } catch (err) {
     try {
       if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);

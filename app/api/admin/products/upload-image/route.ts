@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { verifyAdminRequest } from "@/lib/security";
+import { uploadToFirebaseStorage, saveMediaToFirestore } from "@/lib/firebase-cloud";
 
 export const runtime = "nodejs";
 
@@ -55,8 +56,10 @@ export async function POST(request: Request) {
       const filePath = path.join(UPLOADS_DIR, filename);
 
       fs.writeFileSync(filePath, buffer);
-
-      const publicUrl = `/uploads/products/${filename}`;
+      const mimeType = subType === "jpg" ? "image/jpeg" : `image/${subType}`;
+      const cloudUrl = await uploadToFirebaseStorage(`products/${filename}`, buffer, mimeType);
+      const savedInFirestore = !cloudUrl && (await saveMediaToFirestore(filename, buffer, mimeType));
+      const publicUrl = cloudUrl || (savedInFirestore ? `/api/media/${filename}` : `/uploads/products/${filename}`);
       return NextResponse.json({
         success: true,
         url: publicUrl,
@@ -104,7 +107,9 @@ export async function POST(request: Request) {
 
     fs.writeFileSync(filePath, buffer);
 
-    const publicUrl = `/uploads/products/${filename}`;
+    const cloudUrl = await uploadToFirebaseStorage(`products/${filename}`, buffer, mime);
+    const savedInFirestore = !cloudUrl && (await saveMediaToFirestore(filename, buffer, mime));
+    const publicUrl = cloudUrl || (savedInFirestore ? `/api/media/${filename}` : `/uploads/products/${filename}`);
 
     return NextResponse.json({
       success: true,
