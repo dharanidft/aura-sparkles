@@ -13,6 +13,7 @@ import { checkRateLimit, getClientIp, createRateLimitResponse } from "@/lib/rate
 import { getAuthenticatedCustomerFromRequest } from "@/lib/session";
 import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
 import { sendAdminOrderAlertEmail } from "@/lib/admin-alerts";
+import { syncOrderToGoogleSheet } from "@/lib/google-sheets";
 import { getUpiGatewayConfig, createUpiGatewayOrder } from "@/lib/upi-gateway";
 
 export const runtime = "nodejs";
@@ -223,6 +224,7 @@ export async function POST(request: Request) {
       console.warn("[Aura Orders] Background WhatsApp ORDER_PLACED notification failed:", err.message);
     });
     sendAdminOrderAlertEmail("NEW_ORDER", storedOrder).catch(() => {});
+    syncOrderToGoogleSheet(storedOrder).catch(() => {});
 
     console.log(`[Aura Orders] New Order Created: ${orderId} (${paymentMethod}, Total: ₹${orderTotals.finalTotal}, Status: ${storedOrder.orderStatus})`);
 

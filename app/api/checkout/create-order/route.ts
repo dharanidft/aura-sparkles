@@ -12,6 +12,7 @@ import { StoredOrder } from "@/lib/upi-types";
 import { ShippingAddress } from "@/lib/types";
 import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
 import { sendAdminOrderAlertEmail } from "@/lib/admin-alerts";
+import { syncOrderToGoogleSheet } from "@/lib/google-sheets";
 
 export const runtime = "nodejs";
 const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
@@ -154,6 +155,7 @@ export async function POST(request: Request) {
       console.warn("[Checkout Orders] Background WhatsApp notification failed:", err.message);
     });
     sendAdminOrderAlertEmail("NEW_ORDER", persisted.storedOrder).catch(() => {});
+    syncOrderToGoogleSheet(persisted.storedOrder).catch(() => {});
 
     // 6. Check Razorpay credentials if applicable
     const razorpayKey = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;

@@ -5,6 +5,7 @@ import { withFileMutex } from "@/lib/json-store";
 import { verifyUpiGatewayWebhookSignature, getUpiGatewayConfig } from "@/lib/upi-gateway";
 import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
 import { sendAdminOrderAlertEmail } from "@/lib/admin-alerts";
+import { syncOrderToGoogleSheet } from "@/lib/google-sheets";
 import { OrderAuditLogEntry } from "@/lib/upi-types";
 
 export const runtime = "nodejs";
@@ -191,6 +192,7 @@ export async function POST(request: Request) {
         console.warn("[UPI Gateway Webhook] WhatsApp notification error:", err.message);
       });
       sendAdminOrderAlertEmail("PAYMENT_CONFIRMED", result.order).catch(() => {});
+      syncOrderToGoogleSheet(result.order).catch(() => {});
     }
 
     return NextResponse.json({
