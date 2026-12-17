@@ -139,6 +139,7 @@ export async function sendAdminOrderAlertEmail(
         })
       ),
       sendAdminOrderSmsAlert(event, order, totalRupees),
+      sendAdminOrderWhatsAppAlert(event, order, totalRupees, itemsText, addressLine, utrRef),
     ]);
   } catch (err) {
     console.warn("[Aura Admin Alert] Failed to send admin alert:", err);
@@ -191,5 +192,71 @@ async function sendAdminOrderSmsAlert(
     }
   } catch (err) {
     console.warn("[Aura Admin SMS Alert] Failed:", err);
+  }
+}
+
+async function sendAdminOrderWhatsAppAlert(
+  event: AdminAlertEventType,
+  order: StoredOrder,
+  totalRupees: string,
+  itemsText: string,
+  addressLine: string,
+  utrRef: string
+): Promise<void> {
+  const adminPhone = (process.env.ADMIN_ALERT_PHONE || "919840022902").replace(/\D/g, "");
+  if (!adminPhone) return;
+
+  const customerName = order.customerDetails?.fullName || "Guest";
+  const customerPhone = order.customerDetails?.phone || "N/A";
+  const messageText = [
+    `*Aura Sparkles — ${event}*`,
+    `Order: *${order.orderId}* (${totalRupees})`,
+    `Customer: ${customerName} (${customerPhone})`,
+    `Payment: ${order.paymentMethod || "UPI"} / ${order.paymentStatus}`,
+    utrRef ? `UTR: ${utrRef}` : "",
+    addressLine ? `Address: ${addressLine}` : "",
+    itemsText ? `\nItems:\n${itemsText}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  try {
+    // 1. Meta WhatsApp Cloud API
+    const metaToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+    const metaPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (metaToken && metaPhoneId) {
+      await fetch(`https://graph.facebook.com/v21.0/${metaPhoneId}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${metaToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: adminPhone,
+          type: "text",
+          text: { body: messageText },
+        }),
+      });
+      return;
+    }
+
+    // 2. OpenWA Gateway
+    const openwaUrl = (process.env.OPENWA_BASE_URL || process.env.OPENWA_URL || "").replace(/\/+$/, "");
+    if (openwaUrl) {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (process.env.OPENWA_API_KEY) {
+        headers["Authorization"] = `Bearer ${process.env.OPENWA_API_KEY}`;
+        headers["X-API-Key"] = process.env.OPENWA_API_KEY;
+      }
+      const sessionId = process.env.OPENWA_SESSION_ID || "aura";
+      await fetch(`${openwaUrl}/api/sessions/${sessionId}/messages/send-text`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ chatId: `${adminPhone}@c.us`, text: messageText }),
+      });
+    }
+  } catch (err) {
+    console.warn("[Aura Admin WhatsApp Alert] Failed:", err);
   }
 }
