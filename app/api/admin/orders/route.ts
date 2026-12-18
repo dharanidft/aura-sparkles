@@ -23,6 +23,7 @@ import {
   getAllWhatsAppMessages 
 } from "@/lib/whatsapp-notifications";
 import { getAllCustomers } from "@/lib/customer-store";
+import { createShadowfaxShipment } from "@/lib/shadowfax";
 import { 
   getAuthoritativeProducts, 
   decrementProductInventory, 
@@ -259,17 +260,37 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json().catch(() => ({}));
-    const { 
+    let { 
       orderId, 
       newPaymentStatus, 
       newOrderStatus, 
       verificationNote, 
       adminName, 
-      shipment 
+      shipment,
+      createShadowfaxShipment: shouldCreateShadowfax
     } = body;
 
     if (!orderId) {
       return NextResponse.json({ error: "Order ID is required." }, { status: 400 });
+    }
+
+    await hydrateJsonFromCloud(ORDERS_FILE);
+
+    if (shouldCreateShadowfax) {
+      const existingOrder = getStoredOrderById(orderId);
+      if (!existingOrder) {
+        return NextResponse.json({ error: "Order not found." }, { status: 404 });
+      }
+      const sfx = await createShadowfaxShipment(existingOrder);
+      if (!sfx.success) {
+        return NextResponse.json({ error: sfx.error || "Shadowfax shipment creation failed." }, { status: 502 });
+      }
+      newOrderStatus = "SHIPPED";
+      shipment = {
+        courierName: "Shadowfax",
+        awbNumber: sfx.awbNumber || existingOrder.orderId,
+        trackingUrl: sfx.trackingUrl || "",
+      };
     }
 
     const patchResult = await withFileMutex(ORDERS_FILE, async () => {

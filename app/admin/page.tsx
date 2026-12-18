@@ -3270,7 +3270,23 @@ export default function AdminPage() {
                           )}
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              disabled={isVerifying}
+                              onClick={() =>
+                                handleUpdateOrderLifecycle(selectedOrderForVerification.orderId, {
+                                  createShadowfaxShipment: true,
+                                } as any)
+                              }
+                              className="w-full py-2 px-3 bg-[#B69A62] hover:bg-[#9E834E] text-white rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center space-x-1.5 disabled:opacity-40 transition-colors"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Ship with Shadowfax (Auto AWB)</span>
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <input
                             type="text"
                             value={shipmentCourierInput}
@@ -3303,6 +3319,7 @@ export default function AdminPage() {
                             <Send className="w-3.5 h-3.5 text-[#B69A62]" />
                             <span>Dispatch &amp; WhatsApp AWB</span>
                           </button>
+                          </div>
                         </div>
                       )}
                     </div>

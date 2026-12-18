@@ -55,12 +55,12 @@ export async function createShadowfaxShipment(order: StoredOrder): Promise<Shado
       pincode: Number(addr?.pincode) || 600040,
     },
     pickup_details: {
-      name: process.env.SHADOWFAX_PICKUP_NAME || "Aura Sparkles Studio",
+      name: process.env.SHADOWFAX_PICKUP_NAME || "Aura Sparkles",
       contact: process.env.SHADOWFAX_PICKUP_PHONE || "9840022902",
-      address_line_1: process.env.SHADOWFAX_PICKUP_ADDRESS || "Aura Sparkles Studio, Anna Nagar",
+      address_line_1: process.env.SHADOWFAX_PICKUP_ADDRESS || "Vadanoombal road, Vaanagaram",
       city: process.env.SHADOWFAX_PICKUP_CITY || "Chennai",
       state: process.env.SHADOWFAX_PICKUP_STATE || "Tamil Nadu",
-      pincode: Number(process.env.SHADOWFAX_PICKUP_PINCODE) || 600040,
+      pincode: Number(process.env.SHADOWFAX_PICKUP_PINCODE) || 600077,
     },
     product_details: (order.items || []).map((item) => ({
       sku_name: item.product?.name || "Aura Candle",
