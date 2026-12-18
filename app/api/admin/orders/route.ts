@@ -8,7 +8,7 @@ import {
   generateAuraOrderId, 
   generateAccessKey 
 } from "@/lib/order-store";
-import { withFileMutex } from "@/lib/json-store";
+import { withFileMutex, hydrateJsonFromCloud } from "@/lib/json-store";
 import { 
   OrderPaymentStatus, 
   OrderLifecycleStatus, 
@@ -31,6 +31,7 @@ import {
 
 export const runtime = "nodejs";
 const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
+const CUSTOMERS_FILE = path.join(process.cwd(), "data", "customers.json");
 
 // GET all orders, messages, or customer CRM records
 export async function GET(request: Request) {
@@ -38,6 +39,9 @@ export async function GET(request: Request) {
   if (!auth.authorized) {
     return NextResponse.json({ error: "Unauthorized. Valid admin credentials required." }, { status: 401 });
   }
+
+  await hydrateJsonFromCloud(ORDERS_FILE);
+  await hydrateJsonFromCloud(CUSTOMERS_FILE);
 
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type");

@@ -225,7 +225,7 @@ async function sendAdminOrderWhatsAppAlert(
     const metaToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
     const metaPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
     if (metaToken && metaPhoneId) {
-      await fetch(`https://graph.facebook.com/v21.0/${metaPhoneId}/messages`, {
+      const res = await fetch(`https://graph.facebook.com/v21.0/${metaPhoneId}/messages`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${metaToken}`,
@@ -238,7 +238,8 @@ async function sendAdminOrderWhatsAppAlert(
           text: { body: messageText },
         }),
       });
-      return;
+      if (res.ok) return;
+      console.warn("[Aura Admin WhatsApp Alert] Meta Cloud API failed:", res.status, await res.text().catch(() => ""));
     }
 
     // 2. OpenWA Gateway
