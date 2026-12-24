@@ -6,7 +6,7 @@ import {
   resetAuthoritativeProducts,
   updateAuthoritativeProduct 
 } from "@/lib/product-store";
-import { withFileMutex } from "@/lib/json-store";
+import { withFileMutex, hydrateJsonFromCloud } from "@/lib/json-store";
 import { verifyAdminRequest } from "@/lib/security";
 import { Product } from "@/lib/types";
 
@@ -14,6 +14,7 @@ export const runtime = "nodejs";
 const PRODUCTS_FILE = path.join(process.cwd(), "data", "products.json");
 
 export async function GET(request: Request) {
+  await hydrateJsonFromCloud(PRODUCTS_FILE);
   const products = getAuthoritativeProducts();
   return NextResponse.json({ success: true, products });
 }
@@ -32,6 +33,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Invalid payload: 'id' and 'updates' object are required." }, { status: 400 });
     }
 
+    await hydrateJsonFromCloud(PRODUCTS_FILE);
     const updated = await withFileMutex(PRODUCTS_FILE, () => updateAuthoritativeProduct(id, updates));
     if (!updated) {
       return NextResponse.json({ error: `Product with id '${id}' not found.` }, { status: 404 });
@@ -62,6 +64,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Invalid payload: 'products' array is required." }, { status: 400 });
     }
 
+    await hydrateJsonFromCloud(PRODUCTS_FILE);
     await withFileMutex(PRODUCTS_FILE, () => saveAuthoritativeProducts(products as Product[]));
 
     return NextResponse.json({
