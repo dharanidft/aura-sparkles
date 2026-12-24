@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import path from "path";
 import { getAllStoredOrders, getStoredOrderById } from "@/lib/order-store";
+import { hydrateJsonFromCloud } from "@/lib/json-store";
 import { getAuthenticatedCustomerFromRequest } from "@/lib/session";
 import { checkRateLimit, getClientIp, createRateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
 
 function maskName(name: string): string {
   if (!name) return "Customer";
@@ -33,6 +36,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Please provide an Order ID or registered phone number." }, { status: 400 });
   }
 
+  await hydrateJsonFromCloud(ORDERS_FILE);
   const session = getAuthenticatedCustomerFromRequest(request);
   let order = getStoredOrderById(q);
 

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import path from "path";
 import { getStoredOrderById, saveStoredOrder } from "@/lib/order-store";
+import { hydrateJsonFromCloud } from "@/lib/json-store";
 import { getUpiConfig, generateUpiPaymentUri } from "@/lib/upi-config";
 import { getAuthenticatedCustomerFromRequest } from "@/lib/session";
 import { verifyAdminRequest, canAccessOrder } from "@/lib/security";
@@ -7,6 +9,7 @@ import { getUpiGatewayOrderStatus, getUpiGatewayConfig } from "@/lib/upi-gateway
 import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
 
 export const runtime = "nodejs";
+const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
 
 export async function GET(
   request: Request,
@@ -21,6 +24,7 @@ export async function GET(
       return NextResponse.json({ error: "Order ID is required." }, { status: 400 });
     }
 
+    await hydrateJsonFromCloud(ORDERS_FILE);
     const order = getStoredOrderById(orderId);
     if (!order) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });

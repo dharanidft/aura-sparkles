@@ -5,7 +5,7 @@ import { AVAILABLE_COUPONS } from "@/lib/products-data";
 import { getAuthoritativeProducts, decrementProductInventory } from "@/lib/product-store";
 import { calculateOrderTotals } from "@/lib/shipping";
 import { generateAuraOrderId, generateAccessKey, saveStoredOrder } from "@/lib/order-store";
-import { withFileMutex } from "@/lib/json-store";
+import { withFileMutex, hydrateJsonFromCloud } from "@/lib/json-store";
 import { getAuthenticatedCustomerFromRequest } from "@/lib/session";
 import { sanitizeText, sanitizeEmail, sanitizePhone } from "@/lib/sanitize";
 import { StoredOrder } from "@/lib/upi-types";
@@ -16,6 +16,7 @@ import { syncOrderToGoogleSheet } from "@/lib/google-sheets";
 
 export const runtime = "nodejs";
 const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
+const PRODUCTS_FILE = path.join(process.cwd(), "data", "products.json");
 
 export async function POST(request: Request) {
   try {
@@ -32,6 +33,8 @@ export async function POST(request: Request) {
     }
 
     // 1. Calculate and verify subtotal against authoritative product catalogue
+    await hydrateJsonFromCloud(PRODUCTS_FILE);
+    await hydrateJsonFromCloud(ORDERS_FILE);
     const authoritativeProducts = getAuthoritativeProducts();
     let subtotalPaise = 0;
     const validatedItems: any[] = [];

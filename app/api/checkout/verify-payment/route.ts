@@ -4,7 +4,7 @@ import path from "path";
 import { checkRateLimit, getClientIp, createRateLimitResponse } from "@/lib/rate-limit";
 import { logAdminAction } from "@/lib/audit-logger";
 import { getStoredOrderById, saveStoredOrder } from "@/lib/order-store";
-import { withFileMutex } from "@/lib/json-store";
+import { withFileMutex, hydrateJsonFromCloud } from "@/lib/json-store";
 import { dispatchOrderWhatsAppNotification } from "@/lib/whatsapp-notifications";
 
 export const runtime = "nodejs";
@@ -12,6 +12,7 @@ const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
 
 async function markOrderPaidIfPresent(orderId: unknown, accessKey: unknown, paymentId: string, gatewayOrderId?: string) {
   if (typeof orderId !== "string" || !orderId.trim()) return;
+  await hydrateJsonFromCloud(ORDERS_FILE);
   await withFileMutex(ORDERS_FILE, async () => {
     const order = getStoredOrderById(orderId.trim());
     if (!order) return;
